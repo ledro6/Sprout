@@ -52,9 +52,11 @@ Personal Team у приложения, часов и обоих расширен
 ### Сайт
 
 GitHub Pages публикует только `site/` из основной ветки. В **Settings → Pages**
-источником должен быть **GitHub Actions**. После успешного запуска
+источником должен быть **GitHub Actions**. Для первой публикации запустите
+**Actions → Sprout website → Run workflow** из основной ветки. После успешного запуска
 [публикации](.github/workflows/pages.yml) проверьте главную страницу,
-`support.html` и `privacy.html` по адресу из шага deploy-pages.
+`support.html` и `privacy.html` по адресу из шага deploy-pages. Английские
+версии находятся в `en/`. Ссылки проверяет `python3 .github/scripts/check_site.py`.
 Для локальной проверки выполните `python3 -m http.server 3000 --directory site`.
 
 ### Сборка на GitHub
@@ -62,7 +64,8 @@ GitHub Pages публикует только `site/` из основной ве�
 Каждый пуш собирает приложение на Mac у GitHub — схема `.github/workflows/ios.yml`:
 
 - **Xcode** (`macos-26`, самый новый Xcode на машине) собирает схему
-  **Sprout** — приложение с виджетом — для iPhone, и схему
+  **Sprout** (Release), **Sprout Personal** и вложенные приложения для iPhone,
+  часов и виджетов. Отдельно проверяет схему
   **SproutWatch** для часов. Подпись выключена: проверяется, что код
   компилируется, а не что сборку можно поставить на телефон.
 - **Модель** на Linux — те же проверки, что и локально: каталог строк,

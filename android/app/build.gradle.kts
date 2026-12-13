@@ -11,6 +11,22 @@ plugins {
 // Тесты старых переводов используют отдельный запуск отладочной сборки.
 val testArchivedLocales = providers.gradleProperty("testArchivedLocales").orNull.toBoolean()
 
+if (providers.gradleProperty("sideBySide").orNull.toBoolean()) {
+    val suffix = ".preview"
+    android.buildTypes.getByName("debug").applicationIdSuffix = suffix
+    // В отличие от манифеста, XML ярлыков не раскрывает ${applicationId}.
+    // Меняется пакет установки, но имя класса MainActivity остаётся прежним.
+    val previewFolder = layout.buildDirectory.dir("generated/previewShortcuts")
+    val previewShortcuts = tasks.register<Sync>("previewShortcuts") {
+        from("src/main/res") { include("xml/shortcuts.xml") }
+        into(previewFolder)
+        inputs.property("suffix", suffix)
+        filter { line: String -> line.replace("targetPackage=\"com.ledro6.sprout\"", "targetPackage=\"com.ledro6.sprout$suffix\"") }
+    }
+    android.sourceSets.getByName("debug").res.srcDirs("src/preview/res", previewFolder)
+    tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(previewShortcuts) }
+}
+
 if (testArchivedLocales) {
     val archiveFolder = layout.buildDirectory.dir("generated/archivedLocales")
     val generateArchivedLocales = tasks.register<Exec>("generateArchivedLocales") {

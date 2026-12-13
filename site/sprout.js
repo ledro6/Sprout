@@ -1,13 +1,16 @@
 const themeSwitch = document.querySelector('.theme-switch');
 const garden = document.querySelector('#garden');
 
+const lightAlt = garden.alt;
+const lightImage = garden.src;
+const darkImage = new URL('home_dark.webp', lightImage).href;
+
 themeSwitch.hidden = false;
 for (const button of themeSwitch.querySelectorAll('button')) {
   button.addEventListener('click', () => {
-    const theme = button.dataset.theme;
-    const label = theme === 'light' ? 'светлой' : 'тёмной';
-    garden.src = 'assets/home_' + theme + '.webp';
-    garden.alt = 'Главная Sprout в ' + label + ' теме. В спальне два растения, одно из них пора полить.';
+    const dark = button.dataset.theme === 'dark';
+    garden.src = dark ? darkImage : lightImage;
+    garden.alt = dark ? garden.dataset.darkAlt : lightAlt;
     for (const option of themeSwitch.querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option === button));
     }

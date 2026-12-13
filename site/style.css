@@ -55,6 +55,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 .masthead a, footer a, .action { text-decoration: none; }
 nav { gap: clamp(24px, 3.4vw, 55px); }
 nav a, footer > a { display: flex; align-items: center; min-height: 44px; }
+nav .language { min-width: 32px; justify-content: center; color: var(--green); }
 nav a:hover, footer a:hover, nav [aria-current] { text-decoration: underline; }
 .brand { gap: 10px; font-size: 1.75rem; letter-spacing: -.06em; font-weight: 800; }
 .brand img { border-radius: 24%; }
@@ -220,6 +221,7 @@ footer .brand { margin-right: auto; font-size: 1.45rem; }
 
 @media (max-width: 950px) {
   .masthead, footer { font-size: .91rem; gap: 1rem; }
+  nav { gap: 1.15rem; }
   .intro p { max-width: 88%; }
   .hero { background-position: 44% center; }
   .hero-inner { grid-template-columns: 55% 45%; }

@@ -3,7 +3,9 @@ package com.ledro6.sprout
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.appwidget.compose
 import androidx.test.core.app.ApplicationProvider
@@ -33,7 +36,9 @@ import com.ledro6.sprout.platform.Notifier
 import com.ledro6.sprout.platform.Platform
 import com.ledro6.sprout.platform.ThirstTile
 import com.ledro6.sprout.platform.ThirstWidget
+import com.ledro6.sprout.platform.ThirstWidgetReceiver
 import com.ledro6.sprout.ui.Tab
+import java.io.File
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,6 +101,34 @@ class SystemTest {
     private fun shows(text: String): Boolean {
         compose.waitForIdle()
         return compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun installedCopyOwnsCameraWidgetAndShortcuts() {
+        val id = BuildConfig.APPLICATION_ID
+        check(app.packageName == id)
+        val preview = id.endsWith(".preview")
+        check(app.getString(R.string.app_name) == if (preview) "Sprout Preview" else "Sprout")
+        // У каждого теста Robolectric свой cacheDir. Подключаем провайдер к текущей песочнице.
+        val provider = checkNotNull(app.packageManager.resolveContentProvider("$id.files", PackageManager.GET_META_DATA))
+        check(provider.packageName == id && !provider.exported && provider.grantUriPermissions)
+        FileProvider().attachInfo(app, provider)
+        val camera = FileProvider.getUriForFile(app, "$id.files", File(app.cacheDir, "camera/shot.jpg"))
+        check(camera.authority == "$id.files")
+        val widget = app.packageManager.getReceiverInfo(ComponentName(app, ThirstWidgetReceiver::class.java), 0)
+        check(widget.packageName == id)
+        check(widget.loadLabel(app.packageManager).endsWith("Preview") == preview)
+        app.resources.getXml(R.xml.shortcuts).use { xml ->
+            var count = 0
+            while (xml.next() != android.content.res.XmlResourceParser.END_DOCUMENT) {
+                if (xml.eventType == android.content.res.XmlResourceParser.START_TAG && xml.name == "intent") {
+                    val intent = Intent.parseIntent(app.resources, xml, xml)
+                    check(intent.component == ComponentName(id, MainActivity::class.java.name))
+                    count++
+                }
+            }
+            check(count == 4)
+        }
     }
 
     /** Приложение встаёт с заставкой и открывает вкладку из ярлыка — и при запуске, и поверх открытого. */
