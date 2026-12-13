@@ -56,7 +56,9 @@ struct LockView: View {
                     .disabled(lock.asking)
                 }
             }
+            .multilineTextAlignment(.center)
             .padding(.horizontal, Metrics.contentMargin)
+            .modifier(CenteredOverlay())
         }
         // Нажатия забирает себе, иначе сквозь замок можно ткнуть в карточку.
         .contentShape(Rectangle())

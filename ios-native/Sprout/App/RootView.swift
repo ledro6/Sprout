@@ -20,6 +20,7 @@ struct RootView: View {
     @State private var homecoming: [Plant.ID]?
     /// Картинки для виджета: прежний проход отменяем, новый идёт вместо него.
     @State private var thumbs: Task<Void, Never>?
+    @State private var reminderTask: Task<Void, Never>?
 
     /// Вкладка на экране: просьба извне открыть растение или сад в AR ведёт
     /// на главную, где бы ни были.
@@ -336,14 +337,15 @@ struct RootView: View {
         // Дача — своим уведомлением, по приезде: оно не снимается, пока на
         // сад смотрят, и ставится заново, только если поменялось.
         let whole = garden.rooms
-        Task { await Dachnik.shared.post(whole) }
-        guard settings.reminders, !active else {
-            Notifier.clear()
-            return
+        reminderTask?.cancel()
+        if !settings.reminders || active { Notifier.clear() }
+        reminderTask = Task {
+            guard !Task.isCancelled else { return }
+            await Dachnik.shared.post(whole)
+            guard !Task.isCancelled, settings.reminders, !active else { return }
+            // Дачные комнаты исключаем только после подтверждения геозоны.
+            await Notifier.schedule(in: Dachnik.shared.reminded(whole))
         }
-        // Без дачных, если о них напоминают только на даче.
-        let rooms = Dachnik.shared.reminded(garden.rooms)
-        Task { await Notifier.schedule(in: rooms) }
     }
 
     /// Раз в секунду: даже у самого быстрого растения процент меняется за

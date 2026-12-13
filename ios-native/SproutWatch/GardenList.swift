@@ -40,20 +40,26 @@ struct GardenList: View {
             }
             .animation(reduceMotion ? nil : .smooth, value: wrist.pots.map(\.id))
         } else {
-            VStack(spacing: 10) {
-                Image(systemName: "leaf.fill")
-                    .font(.title2)
-                    .foregroundStyle(WristTone.done)
-                Text(snapshot == nil ? Lang.text("Откройте Sprout — и сад появится здесь.")
-                     : Lang.text("В саду пока пусто."))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if snapshot == nil {
-                    Button("Повторить") { band.refresh() }
+            ScrollView {
+                VStack(spacing: 10) {
+                    Image(systemName: "leaf.fill")
+                        .font(.title2)
+                        .foregroundStyle(WristTone.done)
+                    Text(snapshot == nil ? Lang.text("Откройте Sprout — и сад появится здесь.")
+                         : Lang.text("В саду пока пусто."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if snapshot == nil {
+                        Button("Повторить") { band.refresh() }
+                    }
                 }
+                .padding()
+                .frame(maxWidth: .infinity)
             }
-            .padding()
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }

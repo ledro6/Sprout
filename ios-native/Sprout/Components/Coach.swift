@@ -172,7 +172,9 @@ private struct CoachLayer: View {
     let drop: @MainActor () -> Void
 
     /// Высота пузыря — замером; до замера — с запасом.
-    @State private var tall: CGFloat = 230
+    @State private var measuredHeight: CGFloat = 230
+    private var tall: CGFloat { min(measuredHeight, cardLimit) }
+    @Environment(\.dynamicTypeSize) private var type
 
     private enum Side { case below, above, pinned }
 
@@ -274,7 +276,14 @@ private struct CoachLayer: View {
         return .pinned
     }
 
-    private var width: CGFloat { min(size.width - 2 * Self.edge, 400) }
+    private var width: CGFloat {
+        let inset = max(insets.leading, insets.trailing) + Self.edge
+        return min(max(0, size.width - 2 * inset), 400)
+    }
+
+    private var cardLimit: CGFloat {
+        max(0, size.height - insets.top - floor - 2 * Self.edge)
+    }
 
     /// Стрелка — к середине окна, но не за скругление пузыря.
     private func pointer(_ hole: CGRect, side: Side) -> some View {
@@ -295,7 +304,11 @@ private struct CoachLayer: View {
 
     private func bubble(_ hint: Hint, side: Side, hole: CGRect) -> some View {
         let last = step == hints.count - 1
-        let card = VStack(alignment: .leading, spacing: 8) {
+        let stacked = type.isAccessibilitySize || width < 310
+        let actions = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        let contents = VStack(alignment: .leading, spacing: 8) {
             Text(Lang.format("%1$lld из %2$lld", step + 1, hints.count))
                 .font(Typography.figureCaption)
                 .foregroundStyle(Palette.secondaryText)
@@ -307,7 +320,7 @@ private struct CoachLayer: View {
                 .font(Typography.settingRow)
                 .foregroundStyle(Palette.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
+            actions {
                 if !last {
                     Button("Пропустить") { skip() }
                         .font(Typography.settingNote)
@@ -316,7 +329,7 @@ private struct CoachLayer: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
                 Button { next(hints.count) } label: {
                     Text(last ? "Понятно" : "Дальше")
                         .font(Typography.detail)
@@ -329,13 +342,21 @@ private struct CoachLayer: View {
         }
         .padding(18)
         .frame(width: width, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+
+        let card = ScrollView {
+            contents
+                .onGeometryChange(for: CGFloat.self) { $0.size.height }
+                    action: { measuredHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: width, height: tall)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .background {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(Palette.background)
                 .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height }
-            action: { tall = $0 }
         .id(hint.id)
         .transition(.blurReplace)
 

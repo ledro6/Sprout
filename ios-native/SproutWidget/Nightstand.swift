@@ -46,6 +46,7 @@ struct NightstandView: View {
                 headline
                 Spacer(minLength: 4)
                 StandRow(sprigs: bed, colored: colored)
+                    .frame(minHeight: 26, maxHeight: 39)
             }
         }
     }
@@ -69,6 +70,8 @@ struct NightstandView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(waiting.formatted())
                         .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .contentTransition(.numericText())
                     Image(systemName: "drop.fill")
                         .font(.system(size: 24, weight: .semibold))
@@ -77,6 +80,7 @@ struct NightstandView: View {
                 }
                 if let first = entry.thirsty.first {
                     Text(Lang.format("%1$@ · %2$@", first.name, first.percent))
+                        .privacySensitive()
                         .font(.system(.footnote, design: .rounded,
                                       weight: .semibold))
                         .foregroundStyle(.secondary)
@@ -96,26 +100,33 @@ private struct StandRow: View {
     let colored: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 5) {
-            ForEach(sprigs) { sprig in
-                VStack(spacing: 0) {
-                    Image(systemName: "leaf.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(colored ? Tone.leaf : .primary)
-                        .rotationEffect(.degrees(droop(sprig.moisture)),
-                                        anchor: .bottomLeading)
-                        .offset(x: 3)
-                        .frame(height: 15, alignment: .bottom)
-                    WaterPot(level: sprig.moisture, water: water(sprig))
-                        .frame(width: 18, height: 24)
+        GeometryReader { box in
+            let count = CGFloat(max(1, sprigs.count))
+            // Масштабируем и листья, и горшки в пределах полей WidgetKit.
+            let scale = max(0, min(1, box.size.width / (count * 23),
+                                   box.size.height / 39))
+            HStack(alignment: .bottom, spacing: 5 * scale) {
+                ForEach(sprigs) { sprig in
+                    VStack(spacing: 0) {
+                        Image(systemName: "leaf.fill")
+                            .font(.system(size: max(1, 13 * scale), weight: .semibold))
+                            .foregroundStyle(colored ? Tone.leaf : .primary)
+                            .rotationEffect(.degrees(droop(sprig.moisture)),
+                                            anchor: .bottomLeading)
+                            .offset(x: 3 * scale)
+                            .frame(height: 15 * scale, alignment: .bottom)
+                        WaterPot(level: sprig.moisture, water: water(sprig))
+                            .frame(width: 18 * scale, height: 24 * scale)
+                    }
+                    .frame(maxWidth: 26 * scale)
+                    .accessibilityElement()
+                    .accessibilityLabel(Lang.format("%1$@ · %2$@", sprig.name,
+                                                    sprig.percent))
                 }
-                .frame(maxWidth: 26)
-                .accessibilityElement()
-                .accessibilityLabel(Lang.format("%1$@ · %2$@", sprig.name,
-                                                sprig.percent))
             }
+            .frame(width: box.size.width, height: box.size.height,
+                   alignment: .bottom)
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// Мокрый лист смотрит вверх, сухой ложится набок.

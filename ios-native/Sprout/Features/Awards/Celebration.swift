@@ -24,7 +24,9 @@ struct Celebration: View {
                     .textCase(.uppercase)
                 MedalStage(rank: rank, earned: true,
                            date: Cabinet.shared.date(rank))
-                    .frame(height: 300)
+                    .containerRelativeFrame(.vertical) { height, _ in
+                        min(300, max(120, height * 0.4))
+                    }
                     .environment(\.colorScheme, .dark)
                 Text(rank.title)
                     .font(Typography.welcome)
@@ -41,13 +43,7 @@ struct Celebration: View {
                     .foregroundStyle(.white.opacity(0.78))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    withAnimation(Motion.leave) { shown = false }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(250))
-                        done()
-                    }
-                } label: {
+                Button(action: finish) {
                     Text("Отлично")
                         .font(Typography.detail)
                         .frame(maxWidth: 220)
@@ -57,14 +53,26 @@ struct Celebration: View {
                 .controlSize(.large)
                 .padding(.top, 10)
             }
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 28)
             .scaleEffect(shown ? 1 : 0.86)
             .opacity(shown ? 1 : 0)
+            .modifier(CenteredOverlay())
         }
+        .accessibilityAction(.escape) { finish() }
         .onAppear {
             withAnimation(.spring(duration: 0.6, bounce: 0.28)) { shown = true }
             Feel.done()
             Chime.save.play()
+        }
+    }
+
+    private func finish() {
+        guard shown else { return }
+        withAnimation(Motion.leave) { shown = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            done()
         }
     }
 }
@@ -130,5 +138,20 @@ struct Glitter: View {
                           height: sparkle ? side / 2 : side)
         piece.fill(Path(roundedRect: rect, cornerRadius: 1.2),
                    with: .color(colour))
+    }
+}
+
+/// В компактном окне и с крупным шрифтом до последней кнопки можно
+/// докрутить. Если всё помещается, содержимое остаётся в центре.
+struct CenteredOverlay: ViewModifier {
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .frame(maxWidth: Metrics.readingWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
     }
 }

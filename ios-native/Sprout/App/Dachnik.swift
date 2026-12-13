@@ -45,6 +45,8 @@ final class Dachnik: NSObject {
     }
 
     @ObservationIgnored private var manager: CLLocationManager?
+    @ObservationIgnored private var registered: Dacha.Spot?
+    @ObservationIgnored private var posting = 0
     /// Разрешение спросили по нажатию «Отметить» — как придёт ответ, сразу
     /// узнаём место.
     @ObservationIgnored private var asking = false
@@ -114,6 +116,8 @@ final class Dachnik: NSObject {
     }
 
     func forget() {
+        posting += 1
+        registered = nil
         only = false
         asking = false
         locating = false
@@ -178,16 +182,32 @@ final class Dachnik: NSObject {
     /// места или доступа нет, на даче нечего поливать — уведомление
     /// снимается.
     func post(_ rooms: [Room]) async {
+        posting += 1
+        let current = posting
+        registered = nil
         if spot != nil { look() }
         guard Settings.shared.reminders, let spot, access == .fine,
+              CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
               let arrival = Dacha.arrival(in: rooms)
         else {
             Notifier.leaveDacha()
             return
         }
-        await Notifier.expect(Dacha.text(for: arrival), plants: arrival.ids,
-                              latitude: spot.latitude,
-                              longitude: spot.longitude)
+        let accepted = await Notifier.expect(
+            Dacha.text(for: arrival), plants: arrival.ids,
+            latitude: spot.latitude, longitude: spot.longitude)
+        // Пока ждали систему, место могли забыть или пересчитать расписание.
+        guard current == posting else {
+            if self.spot == nil { Notifier.leaveDacha() }
+            return
+        }
+        guard !Task.isCancelled else { return }
+        guard accepted, self.spot == spot, access == .fine,
+              Settings.shared.reminders else {
+            Notifier.leaveDacha()
+            return
+        }
+        registered = spot
     }
 
     /// Комнаты для обычных напоминаний: без дачных, если о них напоминают
@@ -200,7 +220,10 @@ final class Dachnik: NSObject {
     }
 
     /// Напоминание по приезде придёт, и обычные о даче молчат.
-    var armed: Bool { only && spot != nil && access == .fine }
+    var armed: Bool {
+        only && spot != nil && registered == spot && access == .fine
+            && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
+    }
 
     // MARK: - Дождь
 
@@ -324,13 +347,11 @@ extension Notifier {
     /// Такое же уже стоит — не трогаем: поставленное заново прямо на
     /// участке могло бы сработать сразу.
     static func expect(_ body: String, plants: [String], latitude: Double,
-                       longitude: Double) async {
+                       longitude: Double) async -> Bool {
         let centre = UNUserNotificationCenter.current()
-        guard await allowed() else {
-            leaveDacha()
-            return
-        }
+        guard await allowed() else { return false }
         let pending = await centre.pendingNotificationRequests()
+        guard !Task.isCancelled else { return false }
         if let old = pending.first(where: { $0.identifier == dacha }),
            old.content.body == body,
            (old.content.userInfo["plants"] as? [String]) == plants,
@@ -338,7 +359,7 @@ extension Notifier {
            let region = trigger.region as? CLCircularRegion,
            region.center.latitude == latitude,
            region.center.longitude == longitude {
-            return
+            return true
         }
         let note = UNMutableNotificationContent()
         note.body = body
@@ -355,7 +376,12 @@ extension Notifier {
             identifier: dacha, content: note,
             trigger: UNLocationNotificationTrigger(region: region,
                                                    repeats: true))
-        try? await centre.add(request)
+        do {
+            try await centre.add(request)
+            return true
+        } catch {
+            return false
+        }
     }
 
     static func leaveDacha() {

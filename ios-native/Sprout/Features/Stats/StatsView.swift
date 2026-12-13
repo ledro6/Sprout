@@ -52,7 +52,8 @@ struct StatsView: View {
     /// мест она уже прошла, — см. `carry`.
     @State private var lifted: StatsBlock?
     @State private var travel: CGFloat = 0
-    @State private var hops = 0
+    @State private var crossed: CGFloat = 0
+    @State private var rowHeights: [StatsBlock: CGFloat] = [:]
 
     /// Блок и его строка в списке выбора — одно целое: карточка
     /// складывается в строку и разворачивается обратно.
@@ -250,41 +251,52 @@ struct StatsView: View {
 
     /// Блок в выборе — строкой: «−» убирает, за полоски справа тянут.
     private func row(_ block: StatsBlock) -> some View {
-        HStack(spacing: 12) {
+        let title = Text(block.title)
+            .font(Typography.settingRow)
+            .foregroundStyle(Palette.ink)
+        return HStack(spacing: 8) {
             Button {
                 withAnimation(Motion.arrange) { settings.hide(block) }
                 Feel.toss()
             } label: {
                 Image(systemName: "minus.circle.fill")
                     .font(Typography.navTitle)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, Palette.alarm)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
             .buttonStyle(.borderless)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(.rect)
             .accessibilityLabel(Lang.format("Убрать «%@»", block.title))
-            Image(systemName: block.icon)
-                .font(Typography.settingRow)
-                .foregroundStyle(Palette.accent)
-                .frame(width: 24)
-            Text(block.title)
-                .font(Typography.settingRow)
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-            Spacer(minLength: 8)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    Image(systemName: block.icon)
+                        .font(Typography.settingRow)
+                        .foregroundStyle(Palette.accent)
+                        .accessibilityHidden(true)
+                    title
+                }
+                .fixedSize()
+                title.fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
             Image(systemName: "line.3.horizontal")
                 .font(Typography.settingRow)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(Palette.secondaryText)
                 .frame(width: 48, height: Metrics.statRow)
                 .contentShape(Rectangle())
                 .gesture(carry(block))
                 .accessibilityHidden(true)
         }
-        .padding(.leading, 18)
-        .frame(height: Metrics.statRow)
-        // Однострочная плашка — капсулой, как строки «Комнат».
-        .sproutPlate(in: Capsule())
+        .padding(.leading, 8)
+        .frame(minHeight: Metrics.statRow)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height }
+            action: { rowHeights[block] = $0 }
+        .sproutPlate(in: RoundedRectangle(cornerRadius: Metrics.statRow / 2,
+                                          style: .continuous))
         .scaleEffect(lifted == block ? 1.03 : 1)
         .shadow(color: .black.opacity(lifted == block ? 0.16 : 0),
                 radius: 12, y: 5)
@@ -308,25 +320,26 @@ struct StatsView: View {
             .onChanged { value in
                 if lifted != block {
                     withAnimation(Motion.pill) { lifted = block }
-                    hops = 0
+                    crossed = 0
                     Feel.pick()
                 }
-                let pitch = Metrics.statRow + Metrics.statRowGap
-                var shift = value.translation.height - CGFloat(hops) * pitch
+                var shift = value.translation.height - crossed
                 let shown = settings.statsShown
                 if let at = shown.firstIndex(of: block) {
                     // Соседи едут через `.animation(.snappy, value:)` списка;
                     // сама тащимая строка без анимации — см. `row`.
-                    if shift > pitch / 2, at + 1 < shown.count {
-                        settings.swap(block, with: shown[at + 1])
-                        hops += 1
-                        shift -= pitch
-                        Feel.pick()
-                    } else if shift < -pitch / 2, at > 0 {
-                        settings.swap(block, with: shown[at - 1])
-                        hops -= 1
-                        shift += pitch
-                        Feel.pick()
+                    let direction: CGFloat = shift > 0 ? 1 : -1
+                    let other = at + Int(direction)
+                    if shown.indices.contains(other) {
+                        let neighbor = shown[other]
+                        let pitch = (rowHeights[neighbor] ?? Metrics.statRow)
+                            + Metrics.statRowGap
+                        if abs(shift) > pitch / 2 {
+                            settings.swap(block, with: neighbor)
+                            crossed += direction * pitch
+                            shift -= direction * pitch
+                            Feel.pick()
+                        }
                     }
                 }
                 travel = shift
@@ -336,7 +349,7 @@ struct StatsView: View {
                     lifted = nil
                     travel = 0
                 }
-                hops = 0
+                crossed = 0
             }
     }
 

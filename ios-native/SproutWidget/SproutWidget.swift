@@ -175,45 +175,70 @@ struct ThirstView: View {
     }
 
     private func small(_ sprig: Sprig) -> some View {
+        ViewThatFits(in: .vertical) {
+            card(sprig, side: 46, showDate: true)
+            card(sprig, side: 32, showDate: true)
+            card(sprig, side: 28, showDate: false)
+            card(sprig, side: 0, showDate: false)
+        }
+    }
+
+    private func card(_ sprig: Sprig, side: CGFloat, showDate: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top) {
-                Thumb(url: sprig.thumb, side: 46)
-                Spacer(minLength: 4)
+            HStack(spacing: 4) {
+                if side > 0 {
+                    Thumb(url: sprig.thumb, side: side)
+                    Spacer(minLength: 0)
+                }
                 Text(sprig.percent)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(Tone.of(sprig.status))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
                     .contentTransition(.numericText())
             }
-            Spacer(minLength: 2)
             Text(sprig.name)
                 .font(.headline)
                 .lineLimit(1)
-            Text(sprig.label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .privacySensitive()
+            if showDate {
+                Text(sprig.label)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             PourButton(sprig: sprig, wide: true)
-                .padding(.top, 4)
         }
     }
 
     private var medium: some View {
         HStack(alignment: .top, spacing: 10) {
             ForEach(entry.thirsty.prefix(3)) { sprig in
-                VStack(spacing: 5) {
-                    Thumb(url: sprig.thumb, side: 48)
-                    Text(sprig.name)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    Text(sprig.percent)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(Tone.of(sprig.status))
-                        .contentTransition(.numericText())
-                    PourButton(sprig: sprig, wide: false)
+                ViewThatFits(in: .vertical) {
+                    column(sprig, side: 48)
+                    column(sprig, side: 32)
+                    column(sprig, side: 0)
                 }
                 .frame(maxWidth: .infinity)
             }
+        }
+    }
+
+    private func column(_ sprig: Sprig, side: CGFloat) -> some View {
+        VStack(spacing: 4) {
+            if side > 0 { Thumb(url: sprig.thumb, side: side) }
+            Text(sprig.name)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .privacySensitive()
+            Text(sprig.percent)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Tone.of(sprig.status))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
+            PourButton(sprig: sprig, wide: false)
         }
     }
 
@@ -222,7 +247,21 @@ struct ThirstView: View {
             Label("Кого полить", systemImage: "drop.fill")
                 .font(.headline)
                 .foregroundStyle(Tone.water)
-            ForEach(entry.sprigs.prefix(6)) { sprig in
+            // WidgetKit вычитает поля до раскладки. Оставляем столько
+            // целых строк, сколько вмещает остаток после заголовка.
+            ViewThatFits(in: .vertical) {
+                rows(6)
+                rows(5)
+                rows(4)
+                rows(3)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(entry.sprigs.prefix(count)) { sprig in
                 HStack(spacing: 10) {
                     Thumb(url: sprig.thumb, side: 38)
                     VStack(alignment: .leading, spacing: 1) {
@@ -234,15 +273,18 @@ struct ThirstView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
+                    .privacySensitive()
                     Spacer(minLength: 4)
                     Text(sprig.percent)
                         .font(.headline)
                         .foregroundStyle(Tone.of(sprig.status))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
                         .contentTransition(.numericText())
                     PourButton(sprig: sprig, wide: false)
                 }
             }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -264,6 +306,8 @@ private struct PourButton: View {
             if wide {
                 Label("Полить", systemImage: "drop.fill")
                     .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
             } else {
                 Image(systemName: "drop.fill")
@@ -299,6 +343,7 @@ private struct Thumb: View {
         .clipShape(RoundedRectangle(cornerRadius: side * 0.28,
                                     style: .continuous))
         .accessibilityHidden(true)
+        .privacySensitive()
     }
 }
 
@@ -390,8 +435,16 @@ struct GlanceView: View {
 
     var body: some View {
         if !entry.ready || entry.sprigs.isEmpty {
-            Label(entry.ready ? Lang.text("В саду пока пусто.") : Lang.text("Откройте Sprout — и сад появится здесь."),
-                  systemImage: "leaf")
+            let line = entry.ready ? Lang.text("В саду пока пусто.")
+                : Lang.text("Откройте Sprout — и сад появится здесь.")
+            if family == .accessoryCircular {
+                Image(systemName: "leaf")
+                    .accessibilityLabel(line)
+            } else {
+                Label(line, systemImage: "leaf")
+                    .lineLimit(family == .accessoryInline ? 1 : 2)
+                    .minimumScaleFactor(0.75)
+            }
         } else {
             summary
         }
@@ -423,6 +476,16 @@ struct GlanceView: View {
     }
 
     private var rectangular: some View {
+        ViewThatFits(in: .vertical) {
+            summaryRows(2, showMore: true)
+            summaryRows(2, showMore: false)
+            summaryRows(1, showMore: false)
+            inline
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func summaryRows(_ count: Int, showMore: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Label(entry.thirsty.isEmpty ? Lang.text("Кого полить")
                   : Lang.format("Полить: %lld", entry.thirsty.count),
@@ -433,12 +496,14 @@ struct GlanceView: View {
                 Text("Все политы")
                     .font(.caption)
             } else {
-                ForEach(entry.thirsty.prefix(2)) { sprig in
+                ForEach(entry.thirsty.prefix(count)) { sprig in
                     Text(Lang.format("%1$@ · %2$@", sprig.name, sprig.percent))
                         .font(.caption)
                         .lineLimit(1)
+                        .truncationMode(.middle)
+                        .privacySensitive()
                 }
-                if entry.thirsty.count > 2 {
+                if showMore && entry.thirsty.count > 2 {
                     Text(Lang.format("и ещё %@", Lang.format("%lld растений",
                                                              entry.thirsty.count - 2)))
                         .font(.caption2)

@@ -38,13 +38,7 @@ struct LevelUp: View {
                     .font(Typography.settingRow)
                     .foregroundStyle(.white.opacity(0.78))
                     .multilineTextAlignment(.center)
-                Button {
-                    withAnimation(Motion.leave) { shown = false }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(250))
-                        done()
-                    }
-                } label: {
+                Button(action: finish) {
                     Text("Отлично")
                         .font(Typography.detail)
                         .frame(maxWidth: 220)
@@ -54,14 +48,26 @@ struct LevelUp: View {
                 .controlSize(.large)
                 .padding(.top, 10)
             }
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 28)
             .scaleEffect(shown ? 1 : 0.86)
             .opacity(shown ? 1 : 0)
+            .modifier(CenteredOverlay())
         }
+        .accessibilityAction(.escape) { finish() }
         .onAppear {
             withAnimation(.spring(duration: 0.6, bounce: 0.28)) { shown = true }
             Feel.done()
             Chime.save.play()
+        }
+    }
+
+    private func finish() {
+        guard shown else { return }
+        withAnimation(Motion.leave) { shown = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            done()
         }
     }
 }

@@ -1,0 +1,60 @@
+name: Apple screen checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Simulator SDKs
+        run: |
+          xcodebuild -version
+          for platform in iOS watchOS; do
+            if ! xcrun simctl list runtimes | grep "^$platform 26" | grep -v unavailable; then
+              xcodebuild -downloadPlatform "$platform"
+            fi
+          done
+          xcrun simctl list runtimes
+      - name: Attach screen measurements to simulator build only
+        run: |
+          cd ios-native/Sprout/App
+          cp ../../../.github/scripts/screens_fixture.swift ScreenFixture.swift
+          grep -q '^            RootView()$' SproutApp.swift
+          sed -i '' 's/^            RootView()$/            ScreenFixture()/' SproutApp.swift
+      - name: Build Personal and embedded Watch app
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios-native/Sprout.xcodeproj \
+            -scheme 'Sprout Personal' -configuration Personal \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee build.log | sed -nE '/error:|BUILD (SUCCEEDED|FAILED)/p'
+      - name: Launch across display sizes
+        run: python3 .github/scripts/apple_screens.py
+      - name: Read text from screenshots
+        if: always() && hashFiles('screens/*.png') != ''
+        run: |
+          xcrun swift .github/scripts/screen_text.swift screens/*.png | tee screens/ocr.txt
+      - name: Build diagnostics
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            awk '/error:/ && !seen[$0]++ && n++ < 10 {print "::error::" $0}' build.log
+          fi
+          xcrun simctl list runtimes | head -15 | sed 's/^/::notice::/'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Sprout-simulator-screens
+          path: screens/
+          retention-days: 14
+          if-no-files-found: warn
