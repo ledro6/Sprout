@@ -2,6 +2,12 @@ name: Apple screen checks
 
 on:
   workflow_dispatch:
+    inputs:
+      group:
+        description: Screen group
+        type: choice
+        options: [all, compact, regular, wide, classic, tablet, watch-small, watch-large]
+        default: all
 
 permissions:
   contents: read
@@ -11,9 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [compact, regular, wide, tablet, watch-small, watch-large]
+        group: ${{ fromJSON(inputs.group == 'all' && '["compact","regular","wide","classic","tablet","watch-small","watch-large"]' || format('["{0}"]', inputs.group)) }}
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v5
         with:
@@ -43,7 +49,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee build.log | sed -nE '/error:|BUILD (SUCCEEDED|FAILED)/p'
       - name: Launch across display sizes
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: python3 .github/scripts/apple_screens.py ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
         if: always()

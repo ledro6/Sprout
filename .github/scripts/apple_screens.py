@@ -21,12 +21,13 @@ PHONES = [
     ("island", ["iPhone 16", "iPhone 15", "iPhone 14 Pro"]),
     ("pro", ["iPhone 17 Pro", "iPhone 16 Pro"]),
     ("air", ["iPhone Air", "iPhone 17 Air"]),
+    ("classic-max", ["iPhone 13 Pro Max", "iPhone 12 Pro Max"]),
     ("plus", ["iPhone 16 Plus", "iPhone 15 Plus", "iPhone 14 Pro Max"]),
     ("max", ["iPhone 17 Pro Max", "iPhone 16 Pro Max"]),
 ]
 
 
-def sim(*args, timeout=100):
+def sim(*args, timeout=300):
     run = subprocess.run(["xcrun", "simctl", *args], capture_output=True,
                          timeout=timeout, text=True)
     if run.returncode:
@@ -69,7 +70,7 @@ def select(types, watch):
 
 def capture(udid, bundle, label, watch):
     modes = ["ru", "en-large"]
-    if label in ("SE", "mini", "max", "pro"):
+    if label in ("SE", "mini", "max", "pro", "classic-max"):
         modes.append("landscape")
     measurements = []
     for mode in modes:
@@ -117,6 +118,7 @@ GROUPS = {
     "compact": {"SE", "mini", "XR"},
     "regular": {"regular", "island", "pro"},
     "wide": {"air", "plus", "max"},
+    "classic": {"classic-max"},
     "tablet": {"pad-mini", "pad-large"},
     "watch-small": {"watch40", "watch41", "watch42"},
     "watch-large": {"watch44", "watch45", "watch46", "watch49"},
@@ -147,11 +149,11 @@ def main(group):
             udid = None
             try:
                 udid = sim("create", "Sprout-" + label, types[name], rt)
-                sim("bootstatus", udid, "-b", timeout=195)
+                sim("bootstatus", udid, "-b", timeout=420)
                 sim("install", udid, str(app))
                 sizes = capture(udid, bundle, label, watch)
                 (OUT / f"{label}.txt").write_text(name + ": " + ", ".join(sizes))
-                print(f"{label} {name} captured {sizes}", flush=True)
+                print(f"::notice::{label} {name} captured {sizes}", flush=True)
                 records.append([label, rt, name, "captured"])
             except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
                 why = str(exc).replace("\n", " ")
@@ -162,13 +164,10 @@ def main(group):
                 if udid:
                     for command in ["shutdown", "delete"]:
                         try:
-                            sim(command, udid)
+                            sim(command, udid, timeout=90)
                         except (RuntimeError, subprocess.TimeoutExpired) as error:
                             print(f"::warning::{command} {label}: {error}")
                 (OUT / "devices.json").write_text(json.dumps(records, indent=2))
-    summaries = [p.read_text() for p in sorted(OUT.glob("*.txt"))]
-    for i in range(0, len(summaries), 4):
-        print("::notice::" + " / ".join(summaries[i:i+4]))
     if not any(status == "captured" for _, _, _, status in records):
         failures.append(group)
     if failures:
