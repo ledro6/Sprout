@@ -1,4 +1,24 @@
 import AppIntents
+import Foundation
+
+/// Открыть растение: из поиска визуального интеллекта и отовсюду, где
+/// система показывает растения сада.
+struct OpenPlant: OpenIntent {
+    static let title: LocalizedStringResource = "Открыть растение"
+
+    @Parameter(title: "Растение")
+    var target: PlantEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        Summon.shared.plant = target.id
+        return .result()
+    }
+}
+
+// SDK симулятора может не содержать VisualIntelligence.
+// Обычный OpenIntent доступен даже без поиска по кадру.
+#if canImport(VisualIntelligence)
 import CoreImage
 import UIKit
 import Vision
@@ -19,21 +39,6 @@ struct PlantLens: IntentValueQuery {
         let labels = input.labels.map { Sighting(name: $0, confidence: 1) }
         let frame = input.pixelBuffer.flatMap(Lens.picture)
         return await Lens.shared.match(frame: frame, labels: labels)
-    }
-}
-
-/// Открыть растение: из поиска визуального интеллекта и отовсюду, где
-/// система показывает растения сада.
-struct OpenPlant: OpenIntent {
-    static let title: LocalizedStringResource = "Открыть растение"
-
-    @Parameter(title: "Растение")
-    var target: PlantEntity
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        Summon.shared.plant = target.id
-        return .result()
     }
 }
 
@@ -106,3 +111,4 @@ final class Lens {
         return trace
     }
 }
+#endif
