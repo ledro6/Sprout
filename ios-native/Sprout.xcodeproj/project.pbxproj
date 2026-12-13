@@ -159,6 +159,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		1B0000000000000000000001 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		1A0000000000000000000006 /* Sprout */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -228,6 +233,7 @@
 			isa = PBXGroup;
 			children = (
 				1A0000000000000000000006 /* Sprout */,
+				1B0000000000000000000001 /* Shared */,
 				1A0000000000000000000011 /* SproutWidget */,
 				1A000000000000000000003A /* SproutWatch */,
 				1A000000000000000000003B /* SproutWatchWidget */,
@@ -267,6 +273,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				1A0000000000000000000006 /* Sprout */,
+				1B0000000000000000000001 /* Shared */,
 			);
 			name = Sprout;
 			productName = Sprout;

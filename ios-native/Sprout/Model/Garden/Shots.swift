@@ -55,7 +55,6 @@ enum Shots {
     /// Папка заводится, только когда в неё кладут: чтение и удаление её не
     /// создают — прогон модели на Linux, где Documents — настоящая домашняя
     /// папка, не оставит её там, и сад в ней не запишется.
-    private static let folder: URL? = FileManager.default
-        .urls(for: .documentDirectory, in: .userDomainMask).first?
+    private static let folder: URL? = Store.documents?
         .appendingPathComponent("Shots", isDirectory: true)
 }

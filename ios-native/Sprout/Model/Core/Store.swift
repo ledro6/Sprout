@@ -12,7 +12,7 @@ enum Store {
     /// Общая папка. Пусто — приложение подписано без App Group или идёт
     /// прогон без телефона.
     static var shared: URL? {
-        #if canImport(Darwin) && !SPROUT_PERSONAL
+        #if canImport(Darwin) && !SPROUT_PERSONAL && !os(macOS)
         FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: group)
         #else
@@ -23,8 +23,18 @@ enum Store {
     /// Documents, а не Caches: данные хозяина нельзя вычищать ради места, и
     /// так файл попадает в резервную копию.
     static var documents: URL? {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
+        #if os(macOS)
+        // В песочнице Mac рабочие файлы приватны. Экспорт — только по выбору пользователя.
+        let files = FileManager.default
+        guard let base = files.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return nil }
+        let folder = base.appendingPathComponent("Sprout", isDirectory: true)
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+        #else
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
             .first
+        #endif
     }
 
     /// Своя папка для прогона без телефона: на Linux Documents не идёт за

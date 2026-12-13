@@ -44,6 +44,12 @@ Personal Team у приложения, часов и обоих расширен
 и проверьте подпись всех четырёх целей. Apple Watch входит в пакет iPhone.
 У локальной сборки и версии App Store разные идентификаторы и отдельные сады.
 
+**[Sprout на Mac и синхронизация с iPhone](docs/mac.md)** — для macOS 26+ откройте
+`ios-native/SproutMac.xcodeproj`. Схема **Sprout Mac** работает локально.
+Для автоматической синхронизации выберите **Sprout Mac iCloud** и **Sprout iCloud**
+с правами на один контейнер CloudKit. С Personal Team сад можно перенести через
+«Настройки → Перенос сада» и файл в iCloud Drive.
+
 [Сайт и поддержка](site/) · [Android](android/README.md)
 
 Все пути дальше — TestFlight, App Store — в

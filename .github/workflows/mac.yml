@@ -1,0 +1,97 @@
+name: Sprout Mac
+
+on:
+  push:
+    paths:
+      - "ios-native/**"
+      - ".github/workflows/mac.yml"
+      - ".github/scripts/mac_window.swift"
+  pull_request:
+    paths:
+      - "ios-native/**"
+      - ".github/workflows/mac.yml"
+      - ".github/scripts/mac_window.swift"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode and project
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+          python3 tool/check_pbxproj.py ios-native/SproutMac.xcodeproj/project.pbxproj
+          plutil -lint ios-native/Configuration/SproutMac* ios-native/SproutMac/PrivacyInfo.xcprivacy
+      - name: Build local macOS app
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios-native/SproutMac.xcodeproj -scheme 'Sprout Mac' \
+            -configuration Debug -destination 'platform=macOS' -derivedDataPath build \
+            2>&1 | tee local.log | sed -nE '/error:|BUILD (SUCCEEDED|FAILED)/p'
+          app=build/Build/Products/Debug/Sprout.app
+          codesign --verify --strict "$app"
+          if plutil -extract CKSharingSupported raw "$app/Contents/Info.plist"; then exit 1; fi
+          codesign -d --entitlements - "$app" > signed.plist
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' signed.plist | grep -q true
+          test -f "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          test -f "$app/Contents/Resources/Assets.car"
+      - name: Open local windows in Russian and English
+        run: |
+          xcrun swiftc .github/scripts/mac_window.swift -o "$RUNNER_TEMP/window"
+          for lang in ru en; do
+            build/Build/Products/Debug/Sprout.app/Contents/MacOS/Sprout \
+              -AppleLanguages "($lang)" > "$lang.log" 2>&1 &
+            pid=$!
+            if ! "$RUNNER_TEMP/window" "$pid"; then
+              echo "::error::Window failed to appear for $lang"
+              tail -10 "$lang.log" | sed 's/^/::error::/'
+              exit 1
+            fi
+            kill "$pid"
+            wait "$pid" || true
+          done
+      - name: Compile iCloud build without developer credentials
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios-native/SproutMac.xcodeproj -scheme 'Sprout Mac iCloud' \
+            -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee cloud.log | sed -nE '/error:|BUILD (SUCCEEDED|FAILED)/p'
+          app=build/Build/Products/Release/Sprout.app/Contents
+          test "$(plutil -extract CKSharingSupported raw "$app/Info.plist")" = true
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.ledro6.sprout.mac
+          for lang in ru en; do test -f "$app/Resources/$lang.lproj/Localizable.strings"; done
+          for target in SproutRelease SproutMacCloud; do
+            file="ios-native/Configuration/$target.entitlements"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-container-identifiers:0' "$file")" = iCloud.com.ledro6.sprout
+            test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-services:0' "$file")" = CloudKit
+          done
+      - name: Compiler diagnostics
+        if: failure()
+        run: |
+          for f in local.log cloud.log; do
+            [ -f "$f" ] || continue
+            awk '/error:/ && !seen[$0]++ && n++ < 10 {
+              gsub(/%/, "%25")
+              print "::error title=" FILENAME "::" $0
+            }' "$f"
+          done
+      - name: Package locally signed test app
+        run: ditto -c -k --keepParent build/Build/Products/Debug/Sprout.app Sprout-Mac-local.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sprout-Mac-local
+          path: Sprout-Mac-local.zip
+          retention-days: 14

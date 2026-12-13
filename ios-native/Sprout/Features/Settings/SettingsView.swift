@@ -40,6 +40,7 @@ struct SettingsView: View {
                             .hintSpot(.settingsWatering)
                         protection
                         intelligence
+                        GardenTransfer()
                         DataGroup()
                         about
                             .hintSpot(.settingsAbout)

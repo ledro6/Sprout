@@ -40,6 +40,16 @@ struct Watering: Codable, Hashable, Sendable {
     /// или не ответили; в журналах прежних сборок пусто.
     var soil: Soil? = nil
 
+    /// Номер полива неизменен. Время и ответ о почве могут править порознь
+    /// на разных устройствах. В старых журналах обе отметки пусты.
+    var moved: Date? = nil
+    var soilEdited: Date? = nil
+
+    /// Правка должна обогнать исходную, даже если часы устройств расходятся.
+    static func stamp(after previous: Date?, now: Date) -> Date {
+        max(now, (previous ?? .distantPast).addingTimeInterval(0.001))
+    }
+
     /// Та же запись — по растению и мигу: доля воды в сравнении не участвует.
     func same(_ other: Watering) -> Bool {
         plant == other.plant && when == other.when

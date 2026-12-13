@@ -8,8 +8,8 @@ import Foundation
 /// снимок. Комнаты и растения сливаются по отметкам правки — поздняя
 /// побеждает (`Plant.edited`, `Room.edited`); влажность и уход — по своим
 /// отметкам (`Plant.wet`, `Plant.tended`): полил один, переименовал другой —
-/// останется и то и другое. Поливы только добавляются и сливаются по
-/// номеру. Снимок не меняется никогда: новый снимок — новое имя файла.
+/// останется и то и другое. Поливы сливаются по номеру, их дата и ответ о
+/// почве — по отдельным отметкам. Новый снимок — новое имя файла.
 ///
 /// Что отправить, считается не из очереди правок, а сравнением: сад как он
 /// есть против того, что известно о сервере (`Book.known`). Так правка не
@@ -62,6 +62,8 @@ enum Family {
         var rank: Double?
         var name: String?
         var dacha: Bool?
+        var moved: Date?
+        var soilEdited: Date?
     }
 
     /// Всё, что телефон помнит об одной зоне сада в iCloud.
@@ -273,6 +275,10 @@ enum Family {
     static func mark(of body: PlantBody, tag: Data?) -> Mark {
         Mark(tag: tag, edited: body.plant.edited, wet: body.plant.wet,
              tended: body.plant.tended, room: body.room, rank: body.plant.rank)
+    }
+
+    static func mark(of entry: Watering, tag: Data?) -> Mark {
+        Mark(tag: tag, moved: entry.moved, soilEdited: entry.soilEdited)
     }
 
     // MARK: - Места
@@ -496,7 +502,7 @@ enum Family {
             guard let id = entry.id else { continue }
             let record = name(.pour, id)
             alive.insert(record)
-            if book.known[record] == nil { plan.saves.append(record) }
+            if waiting(entry, book: book) { plan.saves.append(record) }
         }
         for file in photos(rooms).sorted() where safe(file: file) {
             let record = name(.photo, file)
@@ -621,24 +627,43 @@ enum Family {
         }
 
         if !arrival.pours.isEmpty {
-            var have = Set(log.compactMap(\.id))
-            // Своя запись без номера — та же, что пришла с номером от неё же:
-            // резервная копия на двух телефонах не должна задвоить журнал.
-            var unsigned: [String: Int] = [:]
-            for index in log.indices where log[index].id == nil {
-                unsigned[pourID(log[index])] = index
+            // Сначала переносы, потом новые поливы: в одну поставку может
+            // попасть и перенос, и новый полив на освободившееся время.
+            var positions: [String: Int] = [:]
+            for index in log.indices {
+                positions[log[index].id ?? pourID(log[index])] = index
             }
-            var added = false
+            var moved = Set<String>()
             for entry in arrival.pours {
                 guard let id = entry.id else { continue }
                 let record = name(.pour, id)
-                book.known[record] = Mark(tag: arrival.tags[record])
-                guard !have.contains(id) else { continue }
-                have.insert(id)
-                if let index = unsigned[id] {
-                    log[index] = entry
-                    continue
+                book.known[record] = mark(of: entry, tag: arrival.tags[record])
+                guard let index = positions[id], log[index].plant == entry.plant
+                else { continue }
+                let local = log[index]
+                // Копия журнала до включения iCloud — тот же полив без номера.
+                var merged = local.id == nil ? entry : local
+                if newer(local.moved, than: entry.moved) {
+                    merged.when = local.when
+                    merged.moved = local.moved
+                } else if entry.moved != nil {
+                    merged.when = entry.when
+                    merged.moved = entry.moved
                 }
+                if newer(local.soilEdited, than: entry.soilEdited) {
+                    merged.soil = local.soil
+                    merged.soilEdited = local.soilEdited
+                } else if entry.soilEdited != nil {
+                    merged.soil = entry.soil
+                    merged.soilEdited = entry.soilEdited
+                }
+                if merged.when != local.when { moved.insert(id) }
+                log[index] = merged
+            }
+            var have = Set(positions.keys)
+            var added = false
+            for entry in arrival.pours {
+                guard let id = entry.id, have.insert(id).inserted else { continue }
                 // Тот же полив с другого телефона — двое полили, не зная друг
                 // о друге: остаётся одна запись, ранняя (`Twin.keeps`), у всех
                 // одна и та же. Лишнюю `outgoing` уберёт и с сервера.
@@ -655,10 +680,29 @@ enum Family {
                     outcome.news.append(entry)
                 }
             }
-            if added {
+            if added || !moved.isEmpty {
                 log = log.enumerated().sorted {
                     ($0.element.when, $0.offset) < ($1.element.when, $1.offset)
                 }.map(\.element)
+            }
+            // Пока одно устройство переносило полив, другое могло полить
+            // в то же время. Как для нового полива, оставляем ранний.
+            if !moved.isEmpty {
+                var last: [Plant.ID: Int] = [:]
+                var kept: [Watering] = []
+                let gone = Set(arrival.gone)
+                for entry in log {
+                    if let id = entry.id, gone.contains(name(.pour, id)) { continue }
+                    if let index = last[entry.plant],
+                       moved.contains(entry.id ?? "") || moved.contains(kept[index].id ?? ""),
+                       Twin.same(entry, kept[index]) {
+                        if Twin.keeps(entry, over: kept[index]) { kept[index] = entry }
+                    } else {
+                        last[entry.plant] = kept.count
+                        kept.append(entry)
+                    }
+                }
+                log = kept
             }
         }
 
@@ -872,11 +916,12 @@ enum Family {
                           name, minutes)
     }
 
-    /// Полив общего сада ещё не ушёл в iCloud: записан на телефоне, номера
-    /// или ответа сервера пока нет. Уйдёт сам, когда появится связь.
+    /// Сам полив или правка даты и ответа о почве ещё не ушли в iCloud.
     static func waiting(_ entry: Watering, book: Book) -> Bool {
-        guard let id = entry.id else { return true }
-        return book.known[name(.pour, id)] == nil
+        guard let id = entry.id, let mark = book.known[name(.pour, id)]
+        else { return true }
+        return newer(entry.moved, than: mark.moved)
+            || newer(entry.soilEdited, than: mark.soilEdited)
     }
 
     // MARK: - Роли

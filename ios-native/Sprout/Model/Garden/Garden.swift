@@ -392,8 +392,10 @@ final class Garden {
                 && abs(log[other].when.timeIntervalSince(date)) < Twin.window
         }
         guard !twin else { return false }
+        guard log[index].when != date else { return true }
         var changed = log.remove(at: index)
         changed.when = date
+        changed.moved = Watering.stamp(after: changed.moved, now: now)
         record(changed)
         recount(entry.plant, now: now)
         save()
@@ -422,20 +424,16 @@ final class Garden {
     }
 
     /// Влажность по последнему поливу растения: 1 − дни/срок. Датчик, который
-    /// меряет сам, не трогаем; без записей — оставляем как есть. Метка
-    /// «последний полив» (`wet`) не сдвигается: это не новый полив.
+    /// меряет сам, не трогаем. Новая оценка влажности тоже уходит в iCloud
+    /// по отметке `wet`, а время самого полива остаётся в журнале.
     private func recount(_ id: Plant.ID, now: Date) {
         guard let last = log.last(where: { $0.plant == id })?.when
         else { return }
-        for room in rooms.indices {
-            guard let index = rooms[room].plants.firstIndex(where: { $0.id == id })
-            else { continue }
-            let period = rooms[room].plants[index].period
-            guard rooms[room].plants[index].estimated, period > 0
-            else { return }
+        editPlant(id) { plant in
+            let period = plant.period
+            guard plant.estimated, period > 0 else { return }
             let days = now.timeIntervalSince(last) / 86_400
-            rooms[room].plants[index].moisture = min(1, max(0, 1 - days / period))
-            return
+            plant.moisture = min(1, max(0, 1 - days / period))
         }
     }
 
@@ -750,8 +748,11 @@ final class Garden {
     /// Ответ «Как земля была?» — ложится на запись полива. Срок не трогает:
     /// его меняют отдельно, по двум ответам подряд (`SoilNote.suggest`).
     func note(soil: Soil, for entry: Watering) {
-        guard let index = log.lastIndex(where: { $0.same(entry) }) else { return }
+        guard let index = log.lastIndex(where: { $0.same(entry) }),
+              log[index].soil != soil else { return }
         log[index].soil = soil
+        log[index].soilEdited = Watering.stamp(after: log[index].soilEdited,
+                                              now: Date())
         save()
     }
 

@@ -1,0 +1,222 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2A0000000000000000000011 /* Kinship.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000008; };
+		2A0000000000000000000012 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000009; };
+		2A0000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000000A; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		2A0000000000000000000003 /* Sprout.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sprout.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A0000000000000000000008 /* Kinship.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sprout/App/Kinship.swift; sourceTree = "<group>"; };
+		2A0000000000000000000009 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Sprout/Localizable.xcstrings; sourceTree = "<group>"; };
+		2A000000000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Sprout/Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		2A000000000000000000000B /* iPhone-only frameworks */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/Lock.swift,
+				Core/Notifier.swift,
+				Recognition/Eye.swift,
+				Recognition/Muse.swift,
+				Recognition/Talk.swift,
+				Workshop/Workshop.swift,
+			);
+			target = 2A0000000000000000000002;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		2A0000000000000000000006 /* SproutMac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SproutMac;
+			sourceTree = "<group>";
+		};
+		2A0000000000000000000007 /* Model */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (2A000000000000000000000B, );
+			path = Sprout/Model;
+			sourceTree = "<group>";
+		};
+		2A000000000000000000000C /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		2A0000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				2A0000000000000000000006 /* SproutMac */,
+				2A000000000000000000000C /* Shared */,
+				2A0000000000000000000007 /* Model */,
+				2A0000000000000000000008 /* Kinship.swift */,
+				2A0000000000000000000009 /* Localizable.xcstrings */,
+				2A000000000000000000000A /* Assets.xcassets */,
+				2A0000000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		2A0000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (2A0000000000000000000003, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2A0000000000000000000002 /* SproutMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2A0000000000000000000021;
+			buildPhases = (
+				2A0000000000000000000014 /* Sources */,
+				2A0000000000000000000015 /* Frameworks */,
+				2A0000000000000000000016 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				2A0000000000000000000006 /* SproutMac */,
+				2A0000000000000000000007 /* Model */,
+				2A000000000000000000000C /* Shared */,
+			);
+			name = SproutMac;
+			productName = Sprout;
+			productReference = 2A0000000000000000000003;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2A0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; };
+			buildConfigurationList = 2A0000000000000000000020;
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (ru, en, Base, );
+			mainGroup = 2A0000000000000000000004;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2A0000000000000000000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (2A0000000000000000000002, );
+		};
+/* End PBXProject section */
+
+		2A0000000000000000000014 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (2A0000000000000000000011, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2A0000000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2A0000000000000000000016 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (2A0000000000000000000012, 2A0000000000000000000013, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+/* Begin XCBuildConfiguration section */
+		2A0000000000000000000030 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		2A0000000000000000000031 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		2A0000000000000000000032 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = MacIcon;
+				CODE_SIGN_ENTITLEMENTS = Configuration/SproutMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ledro6.sprout.mac;
+				PRODUCT_NAME = Sprout;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		2A0000000000000000000033 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = MacIcon;
+				CODE_SIGN_ENTITLEMENTS = Configuration/SproutMacCloud.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Configuration/SproutMacCloud.plist;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ledro6.sprout.mac;
+				PRODUCT_NAME = Sprout;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2A0000000000000000000020 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (2A0000000000000000000030, 2A0000000000000000000031, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2A0000000000000000000021 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (2A0000000000000000000032, 2A0000000000000000000033, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2A0000000000000000000001 /* Project object */;
+}

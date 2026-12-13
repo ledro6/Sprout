@@ -1,8 +1,13 @@
 import CloudKit
 import Foundation
 import Observation
+#if os(macOS)
+import AppKit
+import Security
+#else
 import UIKit
 import UserNotifications
+#endif
 
 /// Общий сад на семью через iCloud. Свой сад — в приватной базе хозяина и на
 /// всех его устройствах; пригласили — общий сад из базы «общее со мной».
@@ -22,11 +27,25 @@ final class Kinship {
     /// Ключ `CKSharingSupported` в Info.plist ставят вместе с возможностями
     /// iCloud: без него система и приглашения в приложение не отдаёт. Нет
     /// ключа — нет группы «Семья» и ни одного обращения к CloudKit.
-    nonisolated static let enabled =
-        (Bundle.main.object(forInfoDictionaryKey: "CKSharingSupported")
-            as? Bool) ?? false
+    nonisolated static let enabled: Bool = {
+        guard Bundle.main.object(forInfoDictionaryKey: "CKSharingSupported")
+                as? Bool == true else { return false }
+        #if os(macOS)
+        // Локальную сборку Mac можно запустить без подписи разработчика.
+        // Проверяем реальные права процесса до первого вызова CKContainer.
+        guard let task = SecTaskCreateFromSelf(nil),
+              let services = SecTaskCopyValueForEntitlement(task,
+                "com.apple.developer.icloud-services" as CFString, nil) as? [String],
+              let containers = SecTaskCopyValueForEntitlement(task,
+                "com.apple.developer.icloud-container-identifiers" as CFString,
+                nil) as? [String] else { return false }
+        return services.contains("CloudKit") && containers.contains(container)
+        #else
+        return true
+        #endif
+    }()
 
-    static let container = "iCloud.com.ledro6.sprout"
+    nonisolated static let container = "iCloud.com.ledro6.sprout"
 
     /// Зона сада в приватной базе хозяина — она же уходит семье целиком.
     static let zone = "Garden"
@@ -62,6 +81,8 @@ final class Kinship {
 
     private(set) var mode = Family.Mode.off
     private(set) var status = Status.idle
+    /// Запись снимка может прийти уже после карточки с его именем.
+    private(set) var photoRevision = 0
     private(set) var people: [Person] = []
     /// Своим садом делятся: в нём есть кто-то, кроме хозяина.
     private(set) var sharing = false
@@ -90,7 +111,9 @@ final class Kinship {
     /// Записи, которые сервер отверг не на время: повторяем их только после
     /// возвращения на экран, а не по кругу.
     @ObservationIgnored private var stuck: Set<String> = []
+    #if !os(macOS)
     @ObservationIgnored private var sharer: Sharer?
+    #endif
     @ObservationIgnored private let store = UserDefaults.standard
 
     private enum Key {
@@ -132,25 +155,68 @@ final class Kinship {
             Task { await prime() }
             return
         }
+        if case .trouble = status { status = .syncing }
         pass()
         Task {
+            do {
+                try await engine.fetchChanges()
+                if self.engine === engine { await refresh() }
+            } catch {
+                if self.engine === engine {
+                    status = .trouble(Self.message(for: error))
+                }
+            }
+        }
+    }
+
+    /// Явный обмен при повторной попытке. Не отправляем свой сад,
+    /// пока не приняли существующие записи из облака.
+    func syncNow() async {
+        guard Self.enabled, ledger.mode != .off, !busy, !priming else { return }
+        busy = true
+        defer { busy = false }
+        stalled = false
+        stuck = []
+        if engine == nil { start() }
+        guard let engine else { return }
+        status = .syncing
+        do {
+            if ledger.book.primed {
+                try await engine.fetchChanges()
+            } else {
+                await prime()
+            }
+            guard self.engine === engine, ledger.book.primed else { return }
+            pass()
+            try await engine.sendChanges()
+            guard self.engine === engine else { return }
+            if !stuck.isEmpty { status = .trouble(Self.unsure) }
+            if case .syncing = status { status = .synced(Date()) }
             await refresh()
-            try? await engine.fetchChanges()
+        } catch {
+            if self.engine === engine {
+                status = .trouble(Self.message(for: error))
+            }
         }
     }
 
     private func start() {
         guard Self.enabled, engine == nil, ledger.mode != .off else { return }
         let garden = Garden.shared
-        // Свой сад в iCloud есть, а на телефоне — нетронутый макет: файл сада
-        // пропал. Принимаем сад из iCloud заново, а не стираем его макетом.
-        if ledger.mode == .own, ledger.own.primed,
-           !garden.rooms.flatMap(\.plants).isEmpty,
-           Family.pristine(garden.rooms, garden.log),
-           ledger.own.known.keys.contains(where: {
-               Family.kind(of: $0) == .plant
-           }) {
-            ledger.own = Family.Book()
+        guard !garden.locked, !garden.damaged, !garden.saveFailed,
+              let file = Store.garden else {
+            status = .trouble(Self.unsure)
+            return
+        }
+        // Файл сада мог пропасть при сохранившейся книге синхронизации.
+        // Новый пустой сад не должен стать командой на удаление из iCloud.
+        // Намеренно опустошённый сад сохранён на диске и сюда не попадает.
+        let missing = !FileManager.default.fileExists(atPath: file.path)
+        let sample = ledger.mode == .own && garden.plantCount > 0
+            && Family.pristine(garden.whole, garden.log)
+            && ledger.own.known.keys.contains { Family.kind(of: $0) == .plant }
+        if !ledger.book.known.isEmpty, missing || (ledger.book.primed && sample) {
+            ledger.book = Family.Book()
             persist()
         }
         let container = CKContainer(identifier: Self.container)
@@ -172,7 +238,11 @@ final class Kinship {
         // Тихие пуши о чужих правках; без возможности Push Notifications
         // система просто откажет, не роняя приложение.
         Task { @MainActor in
+            #if os(macOS)
+            NSApplication.shared.registerForRemoteNotifications()
+            #else
             UIApplication.shared.registerForRemoteNotifications()
+            #endif
         }
         Task { await prime() }
     }
@@ -189,10 +259,12 @@ final class Kinship {
     private func prime() async {
         guard let engine, !ledger.book.primed, !priming else { return }
         priming = true
-        defer { priming = false }
+        defer { if self.engine === engine { priming = false } }
         let container = CKContainer(identifier: Self.container)
         do {
-            switch try await container.accountStatus() {
+            let account = try await container.accountStatus()
+            guard self.engine === engine else { return }
+            switch account {
             case .available:
                 break
             case .noAccount:
@@ -206,13 +278,17 @@ final class Kinship {
                 return
             }
             if ledger.me == nil {
-                ledger.me = try await container.userRecordID().recordName
+                let me = try await container.userRecordID().recordName
+                guard self.engine === engine else { return }
+                ledger.me = me
                 persist()
             }
             status = ledger.mode == .guest ? .joining : .syncing
             try await engine.fetchChanges()
         } catch {
-            status = .trouble(Self.message(for: error))
+            if self.engine === engine {
+                status = .trouble(Self.message(for: error))
+            }
             return
         }
         guard self.engine === engine, !ledger.book.primed else { return }
@@ -284,6 +360,7 @@ final class Kinship {
     private func pass() {
         guard let engine, ledger.book.primed else { return }
         let garden = Garden.shared
+        guard !garden.locked, !garden.damaged else { return }
         var rooms = garden.whole
         var log = garden.log
         var book = ledger.book
@@ -333,6 +410,10 @@ final class Kinship {
     /// уже нет, не отправляем и из очереди убираем.
     private func record(for id: CKRecord.ID, at now: Date,
                         engine: CKSyncEngine) -> CKRecord? {
+        // Пока движок запрашивал порцию, могли выйти из одного сада
+        // и открыть другой. Не отдаём чужие записи прежней зоне.
+        guard self.engine === engine, ledger.book.primed, id.zoneID == zoneID
+        else { return nil }
         let name = id.recordName
         guard let kind = Family.kind(of: name),
               let made = build(kind, id: id, at: now)
@@ -445,6 +526,7 @@ final class Kinship {
                   let id = entry.id, Family.name(.pour, id) == name
             else { return }
             arrival.pours.append(entry)
+            arrival.tags[name] = Self.archive(record)
         case .photo:
             let file = Family.id(of: name)
             guard Family.safe(file: file),
@@ -471,7 +553,6 @@ final class Kinship {
         var rooms = garden.whole
         var log = garden.log
         var book = ledger.book
-        let primed = book.primed
         var recast = false
         if ledger.mode == .guest, !ledger.cleared {
             // Первое из общего сада: свой сад уже в запасе, здесь — общий.
@@ -484,19 +565,34 @@ final class Kinship {
         Family.settle(&rooms, &log, book: book, hand: hand, now: now)
         let outcome = Family.apply(arrival, to: &rooms, log: &log, book: &book,
                                    me: ledger.me, now: now)
+        garden.adopt(rooms: rooms, log: log, recast: recast || outcome.recast)
+        // Сначала файл сада, затем отметка о приёме. Если диск переполнен,
+        // следующее подключение повторит приём вместо удаления чужих данных.
+        guard !garden.locked, !garden.damaged, !garden.saveFailed else {
+            stop()
+            status = .trouble(Self.unsure)
+            return
+        }
         ledger.book = book
         persist()
-        garden.adopt(rooms: rooms, log: log, recast: recast || outcome.recast)
-        for file in outcome.dropped { Shots.drop(file) }
+        for file in outcome.dropped where Family.safe(file: file) {
+            Shots.drop(file)
+        }
+        if !arrival.photos.isEmpty || !outcome.dropped.isEmpty {
+            photoRevision &+= 1
+        }
+        #if !os(macOS)
         // Пока сад принимается впервые, старые поливы — не новости.
-        guard primed else { return }
+        guard book.primed else { return }
         if !outcome.news.isEmpty {
             let news = outcome.news
             Task { await tell(news) }
         }
         if !outcome.wet.isEmpty { Task { await remind() } }
+        #endif
     }
 
+    #if !os(macOS)
     /// «Маша полила: Баксик и Шуба» — по уведомлению на поливавшего, только
     /// о свежих поливах и если хозяин не против.
     private func tell(_ news: [Watering]) async {
@@ -541,6 +637,7 @@ final class Kinship {
         guard settings.reminders else { return }
         await Notifier.schedule(in: Dachnik.shared.reminded(garden.rooms))
     }
+    #endif
 
     /// Ответ сервера на отправку: что принято — то и известно о нём; что
     /// не принято — разбираем, и очередь пересчитывается заново.
@@ -564,7 +661,13 @@ final class Kinship {
                     book.known[name] = Family.mark(of: body,
                                                    tag: Self.archive(record))
                 }
-            case .pour, .photo:
+            case .pour:
+                if let data, let entry = try? decoder.decode(
+                    Watering.self, from: data) {
+                    book.known[name] = Family.mark(of: entry,
+                                                   tag: Self.archive(record))
+                }
+            case .photo:
                 book.known[name] = Family.Mark()
             }
         }
@@ -584,10 +687,10 @@ final class Kinship {
                     continue
                 }
                 switch Family.kind(of: name) {
-                case .room?, .plant?:
+                case .room?, .plant?, .pour?:
                     read(server, into: &conflicts)
                     if conflicts.tags[name] == nil { stuck.insert(name) }
-                case .pour?, .photo?:
+                case .photo?:
                     book.known[name] = Family.Mark()
                 case nil:
                     break
@@ -741,6 +844,7 @@ final class Kinship {
 
     // MARK: - Приглашение
 
+    #if !os(macOS)
     /// «Пригласить в сад»: приглашение на всю зону сада и системный лист —
     /// кого позвать, как отправить, кто уже в саду.
     func invite() async {
@@ -806,6 +910,7 @@ final class Kinship {
         while let next = top?.presentedViewController { top = next }
         return top
     }
+    #endif
 
     /// Участники — из приглашения на зону. Его нет — сад ни с кем не общий.
     func refresh() async {
@@ -814,17 +919,20 @@ final class Kinship {
             sharing = false
             return
         }
+        let current = engine
         let container = CKContainer(identifier: Self.container)
         let database = ledger.mode == .guest ? container.sharedCloudDatabase
             : container.privateCloudDatabase
         let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare,
                              zoneID: zoneID)
         do {
-            if let share = try await database.record(for: id) as? CKShare {
+            if let share = try await database.record(for: id) as? CKShare,
+               current === engine {
                 show(share)
             }
         } catch let error as CKError
             where error.code == .unknownItem || error.code == .zoneNotFound {
+            guard current === engine else { return }
             people = []
             sharing = false
         } catch {
@@ -908,7 +1016,9 @@ final class Kinship {
                 return
             }
             join(zone)
+            #if !os(macOS)
             _ = await Notifier.ask(reminders: false)
+            #endif
         }
     }
 
@@ -1222,7 +1332,7 @@ extension Kinship: CKSyncEngineDelegate {
         _ context: CKSyncEngine.SendChangesContext,
         syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        guard syncEngine === engine else { return nil }
+        guard syncEngine === engine, ledger.book.primed else { return nil }
         let scope = context.options.scope
         let changes = syncEngine.state.pendingRecordZoneChanges
             .filter { scope.contains($0) }
@@ -1238,6 +1348,7 @@ extension Kinship: CKSyncEngineDelegate {
 
 // MARK: - Системный лист приглашения
 
+#if !os(macOS)
 /// Делегат `UICloudSharingController`: заголовок приглашения и отклик на
 /// перемены — участники в группе «Семья» пересчитываются.
 @MainActor
@@ -1268,3 +1379,4 @@ private final class Sharer: NSObject, UICloudSharingControllerDelegate {
         done()
     }
 }
+#endif

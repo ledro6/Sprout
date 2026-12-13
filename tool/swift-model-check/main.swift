@@ -1790,6 +1790,103 @@ do {
           && read.rooms[0].plants.map(\.rank) == rooms[0].plants.map(\.rank)
           && read.log == log,
           "ключи, места и подписи переживают запись в файл")
+
+    // Один владелец, два устройства. Через границу передаются именно
+    // сериализованные тела записей, у каждого устройства своя книга.
+    do {
+        func throughCloud<T: Codable>(_ body: T) -> T {
+            try! JSONDecoder().decode(T.self, from: JSONEncoder().encode(body))
+        }
+        var fern = plantNamed("fern", moisture: 0.6, dryingDays: 7)
+        fern.shot = "fern.jpg"
+        fern.note = "В тени"
+        fern.sensor = Sensor(kind: .flora, id: "phone", name: "Flower care")
+        fern.scan = "fern.usdz"
+        var phone = [Room(name: "Студия", plants: [fern])]
+        var pours = [Watering(plant: fern.id, when: at(-3_600)),
+                     Watering(plant: fern.id, when: noon)]
+        var phoneBook = Family.Book()
+        Family.settle(&phone, &pours, book: phoneBook, hand: me, now: noon)
+        acknowledge(phone, pours, &phoneBook)
+        phoneBook.known["photo-fern.jpg"] = Mark()
+
+        var mac = Seed.blank.rooms
+        var journal = Seed.blank.log
+        var macBook = Family.Book()
+        var first = Family.Arrival()
+        first.rooms = [throughCloud(Family.body(phone[0]))]
+        first.plants = [throughCloud(Family.body(phone[0].plants[0],
+                                                 in: phone[0], at: noon))]
+        first.photos = ["fern.jpg"]
+        first.pours = throughCloud(pours)
+        let received = Family.apply(first, to: &mac, log: &journal,
+                                    book: &macBook, me: me.id, now: noon)
+        macBook.shown = Family.photos(mac)
+        check(received.news.isEmpty && journal == pours && mac.count == 1
+              && mac[0].plants.first?.note == fern.note
+              && mac[0].plants.first?.shot == fern.shot
+              && mac[0].plants.first?.sensor == nil
+              && mac[0].plants.first?.scan == nil,
+              "iPhone → Mac: тот же сад без уведомлений о своих поливах, датчика и скана")
+        check(Family.outgoing(mac, journal, book: macBook, has: { _ in true }).isEmpty,
+              "чистый Mac не отправляет принятую копию обратно")
+
+        // На Mac поправили дату, на iPhone одновременно отметили почву.
+        let original = pours[1]
+        let key = Family.name(.pour, original.id!)
+        yard.adopt(rooms: mac, log: journal, recast: true)
+        check(yard.retime(original, to: at(-7_200), now: at(1))
+              && yard.log.first?.id == original.id,
+              "перенос на Mac сохраняет номер полива")
+        mac = yard.whole
+        journal = yard.log
+        yard.adopt(rooms: phone, log: pours, recast: true)
+        yard.note(soil: .dry, for: original)
+        pours = yard.log
+        check(Family.outgoing(mac, journal, book: macBook, has: { _ in true }).saves
+                  == ["plant-fern", key]
+              && Family.outgoing(phone, pours, book: phoneBook, has: { _ in true }).saves == [key],
+              "прежний номер полива, а с переносом уходит и новая влажность")
+        var update = Family.Arrival()
+        update.pours = [throughCloud(pours[1])]
+        update.tags[key] = Data([1])
+        _ = Family.apply(update, to: &mac, log: &journal, book: &macBook,
+                         me: me.id, now: at(2))
+        check(journal[0].soil == .dry && journal[0].when == at(-7_200)
+              && macBook.known[key]?.tag == Data([1])
+              && Family.waiting(journal[0], book: macBook),
+              "конфликт не теряет ни перенос, ни почву, ни версию записи сервера")
+        update.pours = [throughCloud(journal[0])]
+        update.plants = [throughCloud(Family.body(mac[0].plants[0], in: mac[0], at: at(3)))]
+        _ = Family.apply(update, to: &phone, log: &pours, book: &phoneBook,
+                         me: me.id, now: at(3))
+        _ = Family.apply(update, to: &mac, log: &journal, book: &macBook,
+                         me: me.id, now: at(3))
+        check(journal == pours && pours.map(\.when) == [at(-7_200), at(-3_600)]
+              && phone[0].plants[0].moisture == mac[0].plants[0].moisture
+              && phone[0].plants[0].scan == fern.scan
+              && !Family.waiting(journal[0], book: macBook)
+              && !Family.waiting(pours[0], book: phoneBook),
+              "iPhone и Mac сошлись без повторных отправок, журнал по времени")
+        var collision = Family.Arrival()
+        var moved = journal[0]
+        moved.when = at(-3_500)
+        moved.moved = at(5)
+        collision.pours = [moved]
+        _ = Family.apply(collision, to: &phone, log: &pours, book: &phoneBook,
+                         me: me.id, now: at(5))
+        check(pours.map(\.when) == [at(-3_600)]
+              && Family.outgoing(phone, pours, book: phoneBook, has: { _ in true }).deletes == [key],
+              "перенос в окно другого полива не создаёт дубликат")
+        var deletion = Family.Arrival()
+        deletion.gone = [key, "plant-fern", "photo-fern.jpg"]
+        let removed = Family.apply(deletion, to: &mac, log: &journal,
+                                   book: &macBook, me: me.id, now: at(4))
+        check(removed.dropped == ["fern.jpg"] && journal.count == 1
+              && mac[0].plants.isEmpty
+              && Family.outgoing(mac, journal, book: macBook, has: { _ in true }).isEmpty,
+              "после удаления с iPhone Mac не возвращает полив, растение и снимок")
+    }
 }
 
 print("код соперника:")
