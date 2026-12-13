@@ -6,6 +6,7 @@ import plistlib
 import re
 import subprocess
 import time
+import sys
 
 OUT = Path("screens")
 APP = Path("build/Build/Products/Personal-iphonesimulator/Sprout.app")
@@ -89,7 +90,12 @@ def capture(udid, bundle, label, watch):
             measure.unlink(missing_ok=True)
         result = sim("launch", udid, bundle, *args)
         pid = int(result.split(":")[-1].strip())
-        time.sleep(8)
+        if mode == "landscape":
+            time.sleep(3)
+            sim("io", udid, "screenshot", str(OUT / f"{label}-start.png"))
+            time.sleep(6)
+        else:
+            time.sleep(8)
         os.kill(pid, 0)
         dest = OUT / f"{label}-{mode}.png"
         sim("io", udid, "screenshot", str(dest))
@@ -107,15 +113,32 @@ def capture(udid, bundle, label, watch):
     return measurements
 
 
-def main():
+GROUPS = {
+    "compact": {"SE", "mini", "XR"},
+    "regular": {"regular", "island", "pro"},
+    "wide": {"air", "plus", "max"},
+    "tablet": {"pad-mini", "pad-large"},
+    "watch-small": {"watch40", "watch41", "watch42"},
+    "watch-large": {"watch44", "watch45", "watch46", "watch49"},
+}
+
+
+def main(group):
+    targets = GROUPS[group]
     OUT.mkdir(exist_ok=True)
     records, failures = [], []
     for watch, app in [(False, APP), (True, WATCH)]:
+        if watch != group.startswith("watch"):
+            continue
         platform = "watchOS" if watch else "iOS"
         rt, types = runtime(platform)
         bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
         print(f"::notice::{rt} {bundle}", flush=True)
+        if group == "wide":
+            print("::notice::SDK phones: " + ", ".join(t for t in types if t.startswith("iPhone")))
         for label, choices in select(types, watch):
+            if label not in targets and not (group == "wide" and label.startswith("iPhone-")):
+                continue
             name = next((name for name in choices if name in types), None)
             if not name:
                 print(f"::warning::No compatible simulator for {label}", flush=True)
@@ -146,13 +169,11 @@ def main():
     summaries = [p.read_text() for p in sorted(OUT.glob("*.txt"))]
     for i in range(0, len(summaries), 4):
         print("::notice::" + " / ".join(summaries[i:i+4]))
-    for prefix in ("iPhone", "iPad", "Apple Watch"):
-        if not any((name or "").startswith(prefix) and status == "captured"
-                   for _, _, name, status in records):
-            failures.append(prefix)
+    if not any(status == "captured" for _, _, _, status in records):
+        failures.append(group)
     if failures:
         raise SystemExit("Unverified devices: " + ", ".join(failures))
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1])

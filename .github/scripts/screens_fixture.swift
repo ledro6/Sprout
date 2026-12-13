@@ -28,7 +28,25 @@ struct ScreenFixture: View {
             let scene = UIApplication.shared.connectedScenes
                 .compactMap { $0 as? UIWindowScene }.first
             scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeLeft))
+            // Verify that the final action is reachable even when the heading
+            // and the button cannot be on screen at the same time.
+            try? await Task.sleep(for: .seconds(4))
+            if let window = scene?.windows.first(where: { $0.isKeyWindow }) {
+                scrollToEnd(window)
+            }
         }
+    }
+
+    private func scrollToEnd(_ view: UIView) {
+        if let scroll = view as? UIScrollView {
+            let bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom
+                - scroll.bounds.height
+            if bottom > scroll.contentOffset.y {
+                scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: bottom),
+                                        animated: false)
+            }
+        }
+        for child in view.subviews { scrollToEnd(child) }
     }
 
     private func record(_ size: CGSize) {

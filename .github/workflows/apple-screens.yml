@@ -8,6 +8,10 @@ permissions:
 
 jobs:
   screens:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [compact, regular, wide, tablet, watch-small, watch-large]
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -39,8 +43,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee build.log | sed -nE '/error:|BUILD (SUCCEEDED|FAILED)/p'
       - name: Launch across display sizes
-        run: python3 .github/scripts/apple_screens.py
+        timeout-minutes: 30
+        run: python3 .github/scripts/apple_screens.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Sprout-${{ matrix.group }}
+          path: screens/
+          retention-days: 14
+          if-no-files-found: warn
       - name: Read text from screenshots
+        timeout-minutes: 6
         if: always() && hashFiles('screens/*.png') != ''
         run: |
           xcrun swift .github/scripts/screen_text.swift screens/*.png | tee screens/ocr.txt
@@ -51,10 +64,3 @@ jobs:
             awk '/error:/ && !seen[$0]++ && n++ < 10 {print "::error::" $0}' build.log
           fi
           xcrun simctl list runtimes | head -15 | sed 's/^/::notice::/'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Sprout-simulator-screens
-          path: screens/
-          retention-days: 14
-          if-no-files-found: warn
