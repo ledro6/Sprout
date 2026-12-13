@@ -20,7 +20,7 @@ struct AboutView: View {
                         .foregroundStyle(Palette.ink)
                     Text("Напоминалка о поливе комнатных растений")
                         .font(Typography.settingNote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -31,12 +31,6 @@ struct AboutView: View {
             pair("Система", Lang.text("iOS 26 и новее"))
 
             SproutDivider()
-
-            Paragraph("Время идёт быстрее", body: """
-                Час сада проходит здесь за секунду настоящего времени: иначе \
-                за один сеанс проценты влажности не сдвинулись бы ни на один. \
-                По этим же часам считаются и напоминания.
-                """)
 
             Link(destination: URL(string: "https://github.com/ledro6/Sprout")!) {
                 HStack(spacing: 8) {
@@ -58,7 +52,7 @@ struct AboutView: View {
             Spacer(minLength: 8)
             Text(value)
                 .font(Typography.settingRow)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
         }
     }
 }

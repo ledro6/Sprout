@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>SproutWeather</key>
+	<true/>
+	<key>SproutHome</key>
+	<true/>
+	<key>CKSharingSupported</key>
+	<true/>
+	<key>SproutNFCTags</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.ledro6.sprout.plant</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sprout</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+		</dict>
+	</array>
+	<key>NFCReaderUsageDescription</key>
+	<string>Чтобы читать и записывать NFC-метки на горшках: приложили iPhone — полив отмечен.</string>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+</dict>
+</plist>

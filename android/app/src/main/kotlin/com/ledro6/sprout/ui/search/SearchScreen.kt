@@ -93,7 +93,7 @@ fun SearchScreen(go: Go, outer: PaddingValues) {
                 Feel.water()
             }
         },
-        toss = { id -> sprout.bin.toss(id, Cards.rects[id]) },
+        toss = { id -> sprout.bin.confirmRemoval = id to Cards.rects[id] },
     )
 
     TabScreen(Lang.text("Поиск"), Walk.SEARCH, onSettings = go::settings) { inner ->

@@ -1,6 +1,8 @@
 import AVFoundation
+import Combine
 import Observation
 import SwiftUI
+import UIKit
 
 /// «Итоги года сада» — презентация во весь экран, как годовые итоги
 /// музыкальных сервисов: слайды сменяются сами, полоски сверху показывают,
@@ -11,6 +13,8 @@ struct RecapView: View {
     let recap: Recap
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var still
 
     @State private var index = 0
     /// Сколько раз смотрели заново: слайд с тем же номером — новый слайд.
@@ -25,37 +29,57 @@ struct RecapView: View {
     private var slide: Recap.Slide { deck[min(index, deck.count - 1)] }
 
     var body: some View {
-        // Во весь экран — и под вырезом, и под полоской внизу: вставки экрана
-        // — только отступы у текста и полосок, сцена их не знает.
+        // Фон сцены заходит под вырез. Жесты, полоски и кнопки измеряются
+        // внутри безопасной области и при повороте остаются на своих местах.
         GeometryReader { geometry in
-            let safe = geometry.safeAreaInsets
+            let short = geometry.size.height < 500
             ZStack(alignment: .top) {
                 RecapStage(slide: slide, step: index)
                 // Жест — на самом слайде: кнопки на нём главнее касания.
                 RecapPage(slide: slide, recap: recap,
-                          top: safe.top + 72,
-                          bottom: max(safe.bottom, 12) + 28,
+                          top: short ? 60 : 72,
+                          bottom: short ? 8 : 28,
                           again: restart)
                     .contentShape(Rectangle())
                     .gesture(press(width: geometry.size.width))
                     .id("\(round)-\(index)")
-                    .transition(.recapDrift)
+                    .transition(still ? .opacity : .recapDrift)
                 VStack(spacing: 10) {
                     StoryBar(count: deck.count, index: index, clock: clock,
                              seconds: Self.seconds(slide))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Итоги года")
+                        .accessibilityValue(Text(verbatim: "\(index + 1) / \(deck.count)"))
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: next()
+                            case .decrement: back()
+                            @unknown default: break
+                            }
+                        }
                     HStack {
                         Spacer()
                         CloseButton { close() }
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.top, safe.top + 6)
+                .padding(.top, 6)
+            }
+            .onChange(of: geometry.size) {
+                pressed = nil
+                pull = 0
+                hold(false)
             }
         }
-        .ignoresSafeArea()
         .background(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: pull > 0 ? 40 : 0,
-                                    style: .continuous))
+        .onChange(of: phase, initial: true) {
+            pressed = nil
+            pull = 0
+            hold(false)
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: UIAccessibility.voiceOverStatusDidChangeNotification
+        )) { _ in hold(pressed != nil) }
         .scaleEffect(1 - min(pull, 320) / 1600)
         .offset(y: pull)
         .statusBarHidden()
@@ -109,7 +133,7 @@ struct RecapView: View {
     /// Держат палец — слайд стоит. Музыка играет дальше: пауза на каждое
     /// касание рвала мелодию.
     private func hold(_ on: Bool) {
-        clock.paused = on
+        clock.paused = on || phase != .active || UIAccessibility.isVoiceOverRunning
     }
 
     private func next() {
@@ -189,7 +213,6 @@ struct StoryBar: View {
                 .frame(height: 3)
             }
         }
-        .accessibilityHidden(true)
     }
 
     private func fill(_ item: Int) -> CGFloat {
@@ -213,7 +236,7 @@ final class RecapPlayer {
         let data = await Task.detached(priority: .userInitiated) {
             Spheres.wav(Spheres.render(notes, seconds: length))
         }.value
-        guard !stopped else { return }
+        guard !stopped, !Task.isCancelled else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         guard let player = try? AVAudioPlayer(
             data: data, fileTypeHint: AVFileType.wav.rawValue) else { return }
@@ -284,7 +307,7 @@ struct RecapPoster: View {
                                recap.streak.formatted())
                     }
                     GridRow {
-                        figure(Lang.text("Вовремя"),
+                        figure(Lang.text("В срок"),
                                recap.onTime.map {
                                    Lang.format("%lld%%", Int(($0 * 100).rounded()))
                                } ?? "—")
@@ -353,12 +376,11 @@ struct RecapTeaser: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(.white)
-        .frame(height: 170)
+        .frame(minHeight: 170)
         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius,
                                     style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius,
                                        style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 }

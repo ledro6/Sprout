@@ -6,11 +6,10 @@ import com.ledro6.sprout.R
 /** Русский ключ → ресурс. Куски по двести строк: один метод JVM не вместил бы всё. */
 internal object StringTable {
     val texts: Map<String, Int> by lazy {
-        HashMap<String, Int>(1274).apply {
+        HashMap<String, Int>(1152).apply {
             part0(this)
             part1(this)
             part2(this)
-            part3(this)
         }
     }
 
@@ -19,7 +18,6 @@ internal object StringTable {
         "%lld поливов" to R.plurals.p_28e529ebd3,
         "%lld растений" to R.plurals.p_6f35cac0c2,
         "Вместе с ней уйдут %lld растений. Вернуть их будет нельзя." to R.plurals.p_27b0ada25d,
-        "Осталось %lld секунд" to R.plurals.p_76a9a953b8,
         "Пересадка через %lld дней" to R.plurals.p_b7eb1930d1,
         "Пересадка через %lld месяцев" to R.plurals.p_7afd736157,
         "Подкормка через %lld дней" to R.plurals.p_e7ba642ee4,
@@ -34,7 +32,6 @@ internal object StringTable {
     )
 
     private fun part0(map: HashMap<String, Int>) {
-        map["%1\$@ · %2\$@"] = R.string.t_f7beb04731
         map["%1\$@ · полить: %2\$@"] = R.string.t_c10afe5a26
         map["%1\$@ в Sprout: %2\$@, череда %3\$@, лучшая %4\$lld."] = R.string.t_a50e6ef712
         map["%1\$@ и %2\$@"] = R.string.t_815196771f
@@ -51,12 +48,9 @@ internal object StringTable {
         map["AR не запустился"] = R.string.t_5f5e0de553
         map["AR рисует растение поверх того, что видит камера. Кадры никуда не уходят."] = R.string.t_957c85ce41
         map["AR — дополненная реальность"] = R.string.t_14c72c397f
-        map["AR — дополненная реальность: камера показывает комнату, а в ней — объёмное растение. Модели видов уже в приложении, а свою можно придумать по фото или отсканировать."] = R.string.t_484d12fea8
         map["AR — дополненная реальность: камера показывает комнату, а в ней — объёмное растение. Модели видов уже в приложении, а свою можно придумать по фото."] = R.string.t_5c4b538eba
         map["AR, модель и настройки"] = R.string.t_809c431aa4
         map["Android %@ и новее"] = R.string.t_acec2ec7d0
-        map["Sprout не собирает о вас никаких сведений и никуда их не передаёт."] = R.string.t_302a05a1ac
-        map["iOS 26 и новее"] = R.string.t_9585992548
         map["«%1\$@» и ещё %2\$@ просят воды"] = R.string.t_c65910cd34
         map["«%@» ждёт подкормки"] = R.string.t_9d93bbc0e5
         map["«%@» просит воды"] = R.string.t_60b52c49db
@@ -102,15 +96,12 @@ internal object StringTable {
         map["Ветер"] = R.string.t_43eea92090
         map["Вид"] = R.string.t_88f1a5a112
         map["Вид и порядок"] = R.string.t_095327e26e
-        map["Включаю камеру…"] = R.string.t_abe72afc02
         map["Влажность"] = R.string.t_3b6f05f1c4
         map["Влажность %@"] = R.string.t_e1a8755821
         map["Вовремя"] = R.string.t_a69d2c6bbf
-        map["Вода в земле"] = R.string.t_b11a231801
         map["Волна"] = R.string.t_cdec369bf5
         map["Ворота полива"] = R.string.t_02be606a17
         map["Время года"] = R.string.t_93b75df213
-        map["Время идёт быстрее"] = R.string.t_7e501a00d6
         map["Вручную"] = R.string.t_5ec7b0f52b
         map["Все дождутся вас: перед отъездом полейте — и можно ехать."] = R.string.t_ebba1e89b4
         map["Все поливы этого растения. Ошибочную запись удалит долгое нажатие."] = R.string.t_2b5f40f213
@@ -137,7 +128,6 @@ internal object StringTable {
         map["Даты"] = R.string.t_827d544645
         map["Двумя пальцами — повернуть, щипком — размер"] = R.string.t_0bcd158c3d
         map["Действия"] = R.string.t_9978ac34b2
-        map["День"] = R.string.t_b6ef08401f
         map["День, когда воды попросят сразу три растения и больше, — удобно полить всех за один заход."] = R.string.t_abbebfc85b
         map["Деревце"] = R.string.t_e0c0ceee56
         map["Детская"] = R.string.t_2b2448a5f9
@@ -151,12 +141,10 @@ internal object StringTable {
         map["Добро пожаловать, %@!"] = R.string.t_94aaf95659
         map["Довольны"] = R.string.t_289809d693
         map["Дом"] = R.string.t_92f3f459ec
-        map["Дописываю кадры…"] = R.string.t_5b69f44dd7
         map["Драцена"] = R.string.t_12241ae750
         map["Друзья"] = R.string.t_9078c69930
         map["Если вы поливаете раньше срока, приложение заметит и предложит сделать срок короче."] = R.string.t_fdf0f98738
         map["Ещё"] = R.string.t_19f25d5784
-        map["Ещё круг"] = R.string.t_7db203bdda
         map["Ещё раз"] = R.string.t_bbe42739db
         map["Ждут воды"] = R.string.t_0fb6d09e78
         map["За период"] = R.string.t_ef28cc1496
@@ -194,7 +182,6 @@ internal object StringTable {
         map["Имя стоит в профиле и уходит вместе со счётом друзьям."] = R.string.t_16ecf190e3
         map["Индиго"] = R.string.t_03aba62cf8
         map["История"] = R.string.t_d5fec7479b
-        map["Исходный код на GitHub"] = R.string.t_498abc5007
         map["Исчезнут все растения и весь журнал поливов. Вернуть их будет нельзя."] = R.string.t_b335f763ea
         map["Итог"] = R.string.t_53d55db39f
         map["Их включают в настройках телефона: Sprout → Уведомления."] = R.string.t_779e8b3e28
@@ -202,7 +189,6 @@ internal object StringTable {
         map["Кабинет"] = R.string.t_46c7be08dd
         map["Кадр"] = R.string.t_0112d57d0b
         map["Кадр снимка"] = R.string.t_01b9b803e7
-        map["Кадров: %lld"] = R.string.t_84f6802b73
         map["Каждая карточка — растение. Число рядом с кличкой — сколько воды осталось в земле: чем суше, тем ярче тень вокруг."] = R.string.t_43258356a7
         map["Каждая точка — полив. Чем выше точка, тем больше воды ещё было в земле."] = R.string.t_223428bd3c
         map["Каждый полив — нота: ближние планеты поют выше."] = R.string.t_e1439f1755
@@ -211,7 +197,6 @@ internal object StringTable {
         map["Как вас зовут?"] = R.string.t_696586f496
         map["Как пользоваться"] = R.string.t_7013b69dab
         map["Как теперь зовут растение?"] = R.string.t_d4066ba693
-        map["Какое растение полить?"] = R.string.t_cbef2b5058
         map["Кактус"] = R.string.t_c8a4695b0a
         map["Каланхоэ"] = R.string.t_7b105a68e6
         map["Калатея"] = R.string.t_60f6304f34
@@ -226,7 +211,6 @@ internal object StringTable {
         map["Кефир"] = R.string.t_19b3335305
         map["Кличка"] = R.string.t_738d2f8168
         map["Кличка и вид"] = R.string.t_3bff3d2298
-        map["Клички растений, виды, влажность, даты — всё, что вы вводите, — лежит в файле внутри приложения, на самом телефоне. Там же настройки. Ничего из этого не покидает устройство."] = R.string.t_eb1aa42a32
         map["Кнопки"] = R.string.t_1c8e21179b
         map["Кнопки вокруг"] = R.string.t_49cdfd9292
         map["Кнопки и плашки — в цветах обоев телефона."] = R.string.t_2ecb4451da
@@ -234,13 +218,9 @@ internal object StringTable {
         map["Когда влажность ниже"] = R.string.t_512bafe5b5
         map["Когда поливаете"] = R.string.t_72e18d38d9
         map["Когда появятся поливы, здесь будет видно, в какие часы и дни вы поливаете."] = R.string.t_e772b4e685
-    }
-
-    private fun part1(map: HashMap<String, Int>) {
         map["Когда уезжаете и когда вернётесь."] = R.string.t_478d1fba37
         map["Кого поливают чаще всех, а кого дольше всех не поливали. Нажмите на растение — откроется его статистика."] = R.string.t_1326e545e5
         map["Кого полить"] = R.string.t_afc764442c
-        map["Кого полить сегодня"] = R.string.t_a6f8f79e67
         map["Кого полить соседу"] = R.string.t_417e15a0cf
         map["Кольцо — сколько растений довольны. Полоска под ним — влажность каждого, от самого сухого."] = R.string.t_4272c2fd23
         map["Комнат"] = R.string.t_aa9ffa3d68
@@ -252,10 +232,11 @@ internal object StringTable {
         map["Комнатное растение"] = R.string.t_6b63888899
         map["Комнаты"] = R.string.t_4085446d17
         map["Компот"] = R.string.t_cc861ad78d
+    }
+
+    private fun part1(map: HashMap<String, Int>) {
         map["Коралловый"] = R.string.t_a651d8828a
-        map["Круг пройден. Можно ещё один — пониже или повыше"] = R.string.t_8103f9c9cd
         map["Кто без вас не дождётся и в какие дни его полить. Остальные потерпят."] = R.string.t_119b34a2a0
-        map["Кто хочет пить"] = R.string.t_5a8472c7d9
         map["Кустик"] = R.string.t_02c765a6b0
         map["Кутерьма"] = R.string.t_b8136b9de6
         map["Кухня"] = R.string.t_9fd59f8401
@@ -272,15 +253,11 @@ internal object StringTable {
         map["Малыш"] = R.string.t_45b593603e
         map["Машина времени"] = R.string.t_2f697998b9
         map["Медленно ведите телефоном над полом или столом"] = R.string.t_e2be3c9ae3
-        map["Медленно обходите растение по кругу"] = R.string.t_8d0839c6c0
         map["Медовый"] = R.string.t_150ebbdfc4
         map["Месяц"] = R.string.t_e558fb6e24
         map["Месяц пролетит за двадцать секунд, и каждый полив прозвучит нотой: ближние планеты поют выше."] = R.string.t_546e7ee5ad
         map["Модель"] = R.string.t_f1f1eed62c
-        map["Модель готовится"] = R.string.t_d4067318d9
-        map["Модель готовится: %@"] = R.string.t_4e23a45e9e
         map["Модель для AR"] = R.string.t_f6813fa037
-        map["Модель не собралась. Попробуйте снять ещё раз, при ровном свете."] = R.string.t_4661cda30b
         map["Модель по снимку: %@"] = R.string.t_9d0c0bdf73
         map["Модель построю по снимку."] = R.string.t_5ea4f4a374
         map["Модель растения"] = R.string.t_480926dee4
@@ -291,9 +268,7 @@ internal object StringTable {
         map["Мурзик"] = R.string.t_0b854eb300
         map["Мята"] = R.string.t_7a7164238c
         map["На телефоне не настроена блокировка экрана."] = R.string.t_06ec0f34bf
-        map["На телефоне нет ни Face ID, ни код-пароля."] = R.string.t_272e98dde1
         map["Наведите камеру на пол с узором или на мебель"] = R.string.t_339d955a3c
-        map["Навести"] = R.string.t_4dd78d95e6
         map["Нажмите «+», чтобы завести первую."] = R.string.t_c96769af49
         map["Нажмите «?» рядом с ним — объясним простыми словами. Все слова собраны в словарике в настройках."] = R.string.t_730cde94e5
         map["Нажмите на карточку"] = R.string.t_bd0cfc0a7b
@@ -303,14 +278,12 @@ internal object StringTable {
         map["Нажмите на растение, чтобы выбрать его"] = R.string.t_c3b3b73082
         map["Нажмите — и растение встанет сюда"] = R.string.t_d1633a7e29
         map["Нажмите — и сад встанет вокруг прицела"] = R.string.t_a4ab7e293c
-        map["Нажмите, чтобы выбрать кадр"] = R.string.t_4e486691b8
         map["Нажмите, чтобы искать снова. Долгое нажатие — забыть запрос."] = R.string.t_76c7ee87d0
         map["Назад"] = R.string.t_f6dab074d7
         map["Название"] = R.string.t_3de49828e8
         map["Назвать"] = R.string.t_c227952f67
         map["Назовитесь — имя встретит вас при запуске"] = R.string.t_7fcdbd4452
         map["Назовитесь — приложение будет здороваться по имени. Нажмите на кружок, чтобы поставить фото."] = R.string.t_0798b4f58e
-        map["Называет растения, у которых срок полива — сегодня, от самого сухого."] = R.string.t_2804a0f54f
         map["Найдётся по кличке или по виду — «Баксик», «Монстера»."] = R.string.t_9b3ebeab0c
         map["Найти растение"] = R.string.t_00ecc69b29
         map["Наклон телефона чуть двигает узор на фоне. Показания используются только для этого, не сохраняются и никуда не уходят."] = R.string.t_5b3fdda4e1
@@ -324,11 +297,8 @@ internal object StringTable {
         map["Настройки приложения и «Стереть сад» — если захотите начать заново."] = R.string.t_3eb6f68153
         map["Настройки растения"] = R.string.t_33e1833139
         map["Начать"] = R.string.t_14eaa871df
-        map["Начать скан"] = R.string.t_56a286a761
-        map["Начать съёмку"] = R.string.t_73a79eccd7
         map["Не вышло"] = R.string.t_cf94d9cd10
         map["Не напоминать"] = R.string.t_7319fc9afd
-        map["Не нашлось места для кадров."] = R.string.t_2a18e3b0b5
         map["Небесный"] = R.string.t_3637e9d735
         map["Недавние запросы"] = R.string.t_197ad56899
         map["Недавно искали"] = R.string.t_a1e0f30c7c
@@ -337,14 +307,11 @@ internal object StringTable {
         map["Непонятное слово?"] = R.string.t_b0ac903031
         map["Новая комната"] = R.string.t_da731c70ca
         map["Новая комната…"] = R.string.t_87b55f8287
-        map["Нужен iPhone с датчиком LiDAR — модели Pro, начиная с iPhone 12 Pro."] = R.string.t_4a30361774
         map["Нужна камера"] = R.string.t_7283f54f30
         map["Нужны сервисы Google Play для AR"] = R.string.t_ba43c393fc
         map["О приложении"] = R.string.t_b9c9ff652d
         map["Обновите сервисы Google Play для AR"] = R.string.t_7bee71b043
         map["Обновить"] = R.string.t_c2f668e54f
-        map["Обойдите растение с телефоном по кругу — получится его точная объёмная копия. Съёмка займёт пару минут, сборка модели — ещё несколько; всё на телефоне."] = R.string.t_3a3478672d
-        map["Объёмная копия растения для AR. Модели видов уже лежат в приложении, а свою можно придумать по фото или отсканировать — кнопка «Модель» на экране растения."] = R.string.t_bc8d2377f1
         map["Объёмная копия растения для AR. Модели видов уже лежат в приложении, а свою можно придумать по фото — кнопка «Модель» на экране растения."] = R.string.t_7eb02aa630
         map["Обычно для вида: %@"] = R.string.t_4b919d0c3d
         map["Обычно — при %@ воды в земле"] = R.string.t_00495efa90
@@ -356,15 +323,11 @@ internal object StringTable {
         map["Остальные дождутся сами: %@."] = R.string.t_1836fda1b4
         map["Остановить"] = R.string.t_d4f447c130
         map["Откроется растение: большая кнопка «Полить сейчас», история поливов, заметки и настройки."] = R.string.t_777ea4b09a
-        map["Откройте Sprout — и сад появится здесь."] = R.string.t_2e1884846a
-        map["Открывает растения комнаты в дополненной реальности."] = R.string.t_e48d80d979
         map["Открыть"] = R.string.t_1259571a15
         map["Открыть настройки"] = R.string.t_090fad991e
         map["Открыть растение"] = R.string.t_db48c3aba2
         map["Отмена"] = R.string.t_0ec753be8d
-        map["Отмечает полив: влажность встаёт на сто процентов, а полив попадает в журнал."] = R.string.t_1b18076677
         map["Отправить памятку соседу"] = R.string.t_1c11e37804
-        map["Отсканировать"] = R.string.t_259c006621
         map["Оформление"] = R.string.t_d206f1bed0
         map["Очистить"] = R.string.t_98b2073ed1
         map["Ошибочную запись удалит долгое нажатие."] = R.string.t_5006339764
@@ -411,7 +374,6 @@ internal object StringTable {
         map["Показать подсказки снова"] = R.string.t_387af5ff90
         map["Покрутите барабан — ниже видно, как новый срок ляжет на карточку."] = R.string.t_ca645a26b9
         map["Поле поиска — вверху. Ищет по кличке, виду и заметкам."] = R.string.t_51b8f05bf7
-        map["Поле поиска — внизу, у панели вкладок. Ищет по кличке, виду и заметкам."] = R.string.t_17c7b943fc
         map["Полейте всех разом и отправьте соседу памятку."] = R.string.t_cd1de7bdc3
         map["Полейте растение — и здесь появится, сколько воды было в земле в этот миг."] = R.string.t_c767922d35
         map["Полив"] = R.string.t_ab2b918297
@@ -424,11 +386,8 @@ internal object StringTable {
         map["Полил"] = R.string.t_33f6f50d1d
         map["Политика конфиденциальности"] = R.string.t_4041aa1240
         map["Полито"] = R.string.t_4cde956bff
-        map["Полито: %@. Влажность — сто процентов."] = R.string.t_a4806bd7e8
         map["Полить"] = R.string.t_5879a85377
         map["Полить всех перед отъездом"] = R.string.t_01bf49b305
-        map["Полить из виджета"] = R.string.t_9046b60e2a
-        map["Полить растение"] = R.string.t_bd66a5cb19
         map["Полить сейчас"] = R.string.t_7c92560d06
         map["Полить сухих"] = R.string.t_f5048e1e11
         map["Полить — до мокрой земли, но чтобы вода не стояла в поддоне. Остальные растения дождутся меня сами. Спасибо!"] = R.string.t_3f6b5790e9
@@ -437,9 +396,6 @@ internal object StringTable {
         map["Поменять срок"] = R.string.t_899c9c9df2
         map["Понятно"] = R.string.t_f127f2a1ee
         map["Пора пересадить"] = R.string.t_def135af67
-    }
-
-    private fun part2(map: HashMap<String, Int>) {
         map["Пора подкормить"] = R.string.t_740ec002bc
         map["Пора поливать"] = R.string.t_29809e09ec
         map["Порядок"] = R.string.t_f6f1e5272f
@@ -448,10 +404,8 @@ internal object StringTable {
         map["Последний полив"] = R.string.t_e101868e98
         map["Посмотреть в AR"] = R.string.t_d72166f389
         map["Посмотрите на растение у себя в комнате, сделайте ему свою модель по фото или поменяйте кличку, вид и срок полива."] = R.string.t_22f978c185
-        map["Посмотрите на растение у себя в комнате, сделайте ему свою модель — по фото или сканом — или поменяйте кличку, вид и срок полива."] = R.string.t_f945f5f017
         map["Поставить"] = R.string.t_8845f9ee9d
         map["Поставить сад"] = R.string.t_39a52fa645
-        map["Поставьте растение на стол или пол и наведите на него камеру"] = R.string.t_7e536a683a
         map["Потрясите телефон — фигурки узора разлетятся и соберутся снова. Просто для радости."] = R.string.t_3c8c4afe4a
         map["Потяните снимок или разведите пальцы. Двойное нажатие вернёт как было."] = R.string.t_d37be8e720
         map["Похоже, земля сохнет быстрее: %1\$@ вместо %2\$@."] = R.string.t_6405e615ab
@@ -464,33 +418,30 @@ internal object StringTable {
         map["Привет! Меня не будет с %1\$@ по %2\$@."] = R.string.t_75f3a04d7a
         map["Привычки"] = R.string.t_009be8f2b4
         map["Придумайте имя. По виду подставится обычный срок полива."] = R.string.t_dfb25f81c3
-        map["Придумать"] = R.string.t_2a49f9fcaa
         map["Придумать по фото"] = R.string.t_8ca0bc595f
         map["Приложение напомнит, когда пора удобрять и пересаживать."] = R.string.t_7df3a55f89
-        map["Приложение не выходит в интернет. У него нет ни учётной записи, ни сервера, ни аналитики, ни рекламы."] = R.string.t_03030f4a48
         map["Прихожая"] = R.string.t_44236f8f27
         map["Проведите по экрану вбок — откроется соседняя комната, её имя выглядывает справа. За последней комнатой заводят новую."] = R.string.t_8fcffd4604
         map["Прогноз"] = R.string.t_877040cd90
         map["Проиграть месяц"] = R.string.t_5a1c2ae62a
         map["Пропустить"] = R.string.t_fe10080140
-        map["Просят воды: %lld"] = R.string.t_ca5284c936
         map["Профиль"] = R.string.t_eb0b9b0d90
         map["Прохладно: земля сохнет чуть медленнее"] = R.string.t_a886796a8f
         map["Пряные травы"] = R.string.t_08bcc9716f
         map["Раз в %@ дня"] = R.string.t_7ed34f32ae
         map["Раз в сколько дней растение поливают — примерно за столько земля высыхает. Меняется в настройках растения."] = R.string.t_9caa86d668
         map["Разрешить камеру"] = R.string.t_7882f56b39
-        map["Рамка обнимает растение с горшком? Тогда начинайте"] = R.string.t_cc687c1fa5
         map["Расставить"] = R.string.t_0717b1b655
         map["Растение"] = R.string.t_7ebd3688e2
         map["Растение «%@» удалено. Его можно вернуть."] = R.string.t_159aabf3fa
         map["Растение переедет туда, и комната появится в списке."] = R.string.t_33b7a4ffef
-        map["Растение стоит. Его можно полить."] = R.string.t_ce261149e0
+    }
+
+    private fun part2(map: HashMap<String, Int>) {
         map["Растение у вас в комнате"] = R.string.t_62a156c313
         map["Растение удалено"] = R.string.t_b01941a3fa
         map["Растений"] = R.string.t_a59c986bd0
         map["Растения"] = R.string.t_703a9ab548
-        map["Растения «%@» в саду больше нет."] = R.string.t_1df28a35ed
         map["Растения в неё можно будет посадить или перевезти."] = R.string.t_8182c1f8ed
         map["Растения дождутся меня сами — поливать никого не нужно. Спасибо!"] = R.string.t_f23e0b5f28
         map["Растения кружат по орбитам полива. Послушайте, как звучит месяц."] = R.string.t_bcdae891d8
@@ -510,10 +461,8 @@ internal object StringTable {
         map["Сад в AR"] = R.string.t_bd59193bb5
         map["Сад заперт"] = R.string.t_cd59e4204b
         map["Сад как солнечная система: растение — планета, круг — срок полива. Дошла до ворот наверху — пора поливать."] = R.string.t_e3b46fe6dd
-        map["Сад открывается только по Face ID или код-паролю телефона — чужие не посмотрят."] = R.string.t_5a05a6d3f9
         map["Сад открывается только по отпечатку пальца, лицу или коду разблокировки телефона — чужие не посмотрят."] = R.string.t_8401f09a45
         map["Сад с %@"] = R.string.t_2306927b56
-        map["Сад стоит. Нажмите на растение, чтобы полить его."] = R.string.t_928ada7e39
         map["Садовод"] = R.string.t_e4d56c1f85
         map["Самая длинная череда"] = R.string.t_d0826f5bdf
         map["Самые сухие растения и кнопка «Полить»."] = R.string.t_f5bf6b2eda
@@ -531,12 +480,10 @@ internal object StringTable {
         map["Сегодня, %@"] = R.string.t_618a6abf44
         map["Сейчас"] = R.string.t_88be20fd06
         map["Сервисы Google Play для AR на нём не работают. Всё остальное в Sprout работает как обычно."] = R.string.t_ad8df7482b
-        map["Сеть"] = R.string.t_b3c4b1be56
         map["Сила вибрации"] = R.string.t_a872210c83
         map["Синий"] = R.string.t_04954ca725
         map["Сиреневый"] = R.string.t_3762658f32
         map["Система"] = R.string.t_3ac98f278c
-        map["Скан вашего растения"] = R.string.t_415416aa24
         map["Скольким растениям понадобится вода в ближайшие дни. Нажмите на столбик — появятся клички."] = R.string.t_760ebda795
         map["Сколько воды оставалось в земле, когда вы поливали. Вовремя — когда карточка светится оранжевым: в земле 20–40%."] = R.string.t_a65c7e9c0b
         map["Сколько воды оставалось в земле, когда вы поливали. Оранжевая зона — в самый раз."] = R.string.t_0a071502b5
@@ -544,7 +491,6 @@ internal object StringTable {
         map["Сколько дней подряд вы поливали хоть одно растение. Пропущенный день начинает счёт заново."] = R.string.t_c6a6dc49ad
         map["Сколько раз его поливали за период и всего и когда в последний раз."] = R.string.t_59c7b21b9e
         map["Сколько раз поливали, сколько дней подряд и какая доля поливов пришлась вовремя."] = R.string.t_ad5594a0cf
-        map["Сколько растений просят воды и кто первый."] = R.string.t_a4573bd58f
         map["Сколько у вас растений и комнат и сколько дней вы ухаживаете за садом."] = R.string.t_e9e6a6ef4b
         map["Скоро пить"] = R.string.t_c1d044c80f
         map["Следующие поливы"] = R.string.t_a41966c98a
@@ -556,15 +502,12 @@ internal object StringTable {
         map["Сначала новые"] = R.string.t_6fb5cb3976
         map["Сначала сухие"] = R.string.t_3189602bf1
         map["Снег"] = R.string.t_4ff6829db6
-        map["Снимка нет"] = R.string.t_1b494791c5
-        map["Снимки растений распознаются на самом телефоне — фото никуда не отправляются."] = R.string.t_2cb357366d
         map["Снимок"] = R.string.t_9e2d4d618a
         map["Снимок мыльный — снимите почётче."] = R.string.t_d303471890
         map["Снимок пересвечен — снимите без прямого солнца."] = R.string.t_bee88a5c8c
         map["Снимок растения"] = R.string.t_d96362051d
         map["Снимок тёмный — снимите при свете."] = R.string.t_97c3df8cdf
         map["Снять"] = R.string.t_5fd12e7e35
-        map["Собираю модель: %@"] = R.string.t_35fd9047d5
         map["Соня"] = R.string.t_e6568e5938
         map["Сохранить"] = R.string.t_4864057d62
         map["Спальня"] = R.string.t_784db8899c
@@ -590,7 +533,6 @@ internal object StringTable {
         map["Тема, вид карточек и порядок растений на главной."] = R.string.t_3482d818e6
         map["Тень вокруг фото"] = R.string.t_4f82ec9f02
         map["Толстянка"] = R.string.t_c807b434ae
-        map["Точная объёмная копия — из скана."] = R.string.t_0198c7f240
         map["Точность полива"] = R.string.t_24842e3437
         map["Трава"] = R.string.t_b0d18144a8
         map["Тюльпан"] = R.string.t_7f12723a55
@@ -602,7 +544,6 @@ internal object StringTable {
         map["Уведомления"] = R.string.t_ee3c35f311
         map["Уведомления выключены"] = R.string.t_1d29ca4035
         map["Удаление"] = R.string.t_04963db06a
-        map["Удалите приложение — вместе с ним исчезнет и всё, что оно помнило."] = R.string.t_806a049f93
         map["Удалить"] = R.string.t_86ea33aef5
         map["Удалить запись"] = R.string.t_c87aab7e15
         map["Удалить комнату «%@»?"] = R.string.t_6eca74a8ac
@@ -616,7 +557,6 @@ internal object StringTable {
         map["Уход"] = R.string.t_5373dc43a3
         map["Учитывать время года"] = R.string.t_ddc1a36266
         map["Файл сада попадает в резервную копию Android — туда же, куда и остальные данные приложений, по правилам Google."] = R.string.t_8a4653acae
-        map["Файл сада попадает в резервную копию iPhone — туда же, куда и остальные ваши данные, по правилам Apple."] = R.string.t_8041745a9b
         map["Фиалка"] = R.string.t_92c396e199
         map["Фигурки"] = R.string.t_99c7c8c714
         map["Фигурки плывут порознь"] = R.string.t_12241ea490
@@ -640,10 +580,6 @@ internal object StringTable {
         map["Цвета, густота и рост — со снимка."] = R.string.t_2a6d22be37
         map["Цветок"] = R.string.t_ac08f8dec7
         map["Цифры"] = R.string.t_4924d77144
-    }
-
-    private fun part3(map: HashMap<String, Int>) {
-        map["Час сада проходит здесь за секунду настоящего времени: иначе за один сеанс проценты влажности не сдвинулись бы ни на один. По этим же часам считаются и напоминания."] = R.string.t_f9723e1271
         map["Чаще всех"] = R.string.t_e4125db374
         map["Чем суше земля, тем ярче тень: оранжевая — скоро поливать, красная — пора."] = R.string.t_90d7fc066b
         map["Череда"] = R.string.t_e6e793ffbc
@@ -659,7 +595,6 @@ internal object StringTable {
         map["Эта версия слишком старая для Sprout."] = R.string.t_68656a952e
         map["Это ваш сад"] = R.string.t_b3bf1682b8
         map["Это ваш собственный код: в таблице вы и так есть."] = R.string.t_d342de941a
-        map["Этот iPhone не умеет сканировать: нужен LiDAR."] = R.string.t_3a925bfac5
         map["Этот телефон не умеет AR"] = R.string.t_8536fc8767
         map["Эхеверия"] = R.string.t_c7e64e73eb
         map["Юкка"] = R.string.t_77789a486b
@@ -667,7 +602,6 @@ internal object StringTable {
         map["вовремя %@"] = R.string.t_3f264c02f1
         map["вы"] = R.string.t_cc86ef708c
         map["земля сухая"] = R.string.t_2e06422eda
-        map["и ещё %@"] = R.string.t_d9ab3e7acc
         map["как в прошлый раз"] = R.string.t_ededc512f7
         map["лучшая — %lld"] = R.string.t_910d4703ed
         map["меньше 20% воды"] = R.string.t_eeef440566

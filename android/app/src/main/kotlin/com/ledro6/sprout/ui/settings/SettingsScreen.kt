@@ -93,15 +93,6 @@ import com.ledro6.sprout.ui.onboarding.TourGate
 import com.ledro6.sprout.ui.stats.Segments
 import java.util.Locale
 
-/** Языки приложения — те же 48, что на iPhone. */
-val LANGUAGES = listOf(
-    "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr",
-    "gu", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "kn", "ko", "lt",
-    "ml", "mr", "ms", "nb", "nl", "or", "pa", "pl", "pt-BR", "pt-PT", "ro",
-    "ru", "sk", "sl", "sv", "ta", "te", "th", "tr", "uk", "ur", "vi",
-    "zh-Hans", "zh-Hant",
-)
-
 /** Настройки: оформление, фон, звук и вибрация, полив, защита и сведения. */
 @Composable
 fun SettingsScreen(go: Go) {
@@ -222,7 +213,7 @@ private fun Look(modifier: Modifier) {
 private fun Languages(close: () -> Unit) {
     val context = LocalContext.current
     val chosen = Platform.chosen(context)
-    val options = listOf<String?>(null) + LANGUAGES.sortedBy { Platform.languageName(it).lowercase(Locale.ROOT) }
+    val options = listOf<String?>(null) + Platform.languages.sortedBy { Platform.languageName(it).lowercase(Locale.ROOT) }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(Lang.text("Язык")) },

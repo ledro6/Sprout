@@ -13,6 +13,14 @@ import WeatherKit
 @Observable
 final class Weatherman {
     static let shared = Weatherman()
+    static let available = Bundle.main.object(forInfoDictionaryKey: "SproutWeather") as? Bool == true
+
+    // Для прогноза не нужны точный адрес, высота и скорость устройства.
+    static func weatherLocation(_ place: CLLocation) -> CLLocation {
+        let point = place.coordinate
+        return CLLocation(latitude: (point.latitude * 100).rounded() / 100,
+                          longitude: (point.longitude * 100).rounded() / 100)
+    }
 
     enum Trouble: Equatable {
         /// Место не дали — погоду не узнать.
@@ -38,10 +46,11 @@ final class Weatherman {
 
     /// Свежая погода есть — ничего не делаем; нет — узнаём место и погоду.
     func refresh(force: Bool = false) async {
-        guard settings.weather, !busy else { return }
+        guard Self.available, settings.weather, !busy else { return }
         if !force, let last = settings.climate,
            Date().timeIntervalSince(last.taken) < Self.gap {
             Climate.settle(last, on: true)
+            await sign()
             return
         }
         busy = true
@@ -50,9 +59,11 @@ final class Weatherman {
             trouble = .place
             return
         }
+        guard settings.weather, !Task.isCancelled else { return }
         do {
             let current = try await WeatherService.shared.weather(
-                for: place, including: .current)
+                for: Self.weatherLocation(place), including: .current)
+            guard settings.weather, !Task.isCancelled else { return }
             let climate = Climate(
                 temperature: current.temperature.converted(to: .celsius).value,
                 humidity: current.humidity,

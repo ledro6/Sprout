@@ -116,9 +116,13 @@ fun Shelf(
     actions: ShelfActions,
     menu: @Composable (Plant) -> Unit,
 ) {
-    val jiggle = rememberInfiniteTransition(label = "качание")
-    val swing by jiggle.animateFloat(0f, 1f, infiniteRepeatable(tween((Motion.JIGGLE_PERIOD * 1000).toInt(), easing = LinearEasing)), label = "качание")
-    val amplitude by animateFloatAsState(if (state.editing && look == Settings.Look.GRID) 1f else 0f, tween(250), label = "размах")
+    val moving = state.editing && look == Settings.Look.GRID && !Effects.still
+    val amplitude by animateFloatAsState(if (moving) 1f else 0f, tween(250), label = "размах")
+    val swing = if (moving || amplitude > 0f) {
+        rememberInfiniteTransition(label = "качание").animateFloat(
+            0f, 1f, infiniteRepeatable(tween((Motion.JIGGLE_PERIOD * 1000).toInt(), easing = LinearEasing)), label = "качание",
+        )
+    } else null
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // Тащат к краю — полка едет сама.
@@ -181,7 +185,7 @@ fun Shelf(
                             }
                         }
                         val phase = plant.pulsePhase.toFloat()
-                        rotationZ = amplitude * Motion.JIGGLE_ANGLE * sin(2 * PI.toFloat() * (swing + phase))
+                        rotationZ = amplitude * Motion.JIGGLE_ANGLE * sin(2 * PI.toFloat() * ((swing?.value ?: 0f) + phase))
                     }
                     .onGloballyPositioned { Cards.rects[plant.id] = it.boundsInRoot() },
             ) {

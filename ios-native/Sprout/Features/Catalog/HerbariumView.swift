@@ -20,23 +20,22 @@ struct HerbariumView: View {
 
     @State private var query = ""
 
-    private var found: [Specimen] { Herbarium.search(query) }
-
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.groupGap) {
+                    let found = Herbarium.search(query)
                     if found.isEmpty {
                         Text(Lang.format("Вида «%@» в каталоге нет.",
                                          query.trimmingCharacters(
                                              in: .whitespacesAndNewlines)))
                             .font(Typography.settingNote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.secondaryText)
                             .frame(maxWidth: .infinity)
                             .multilineTextAlignment(.center)
                             .padding(.top, 60)
                     } else {
-                        VStack(alignment: .leading, spacing: Metrics.rowGap) {
+                        LazyVStack(alignment: .leading, spacing: Metrics.rowGap) {
                             ForEach(Array(found.enumerated()),
                                     id: \.element.id) { item in
                                 if item.offset > 0 { SproutDivider() }
@@ -52,7 +51,7 @@ struct HerbariumView: View {
                             style: .continuous))
                         Text("Сроки ухода — те же, что подставятся при посадке. Поправить их можно потом в настройках растения.")
                             .font(Typography.settingNote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 6)
                     }
@@ -60,6 +59,7 @@ struct HerbariumView: View {
                 .padding(.horizontal, Metrics.contentMargin)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
+                .frame(maxWidth: Metrics.readingWidth)
             }
             .background { SproutBackground() }
             .navigationTitle("Каталог видов")
@@ -72,7 +72,7 @@ struct HerbariumView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") { dismiss() }
+                    Button("Закрыть", role: .close) { dismiss() }
                 }
             }
         }
@@ -88,6 +88,8 @@ struct HerbariumView: View {
 struct SpecimenView: View {
     let specimen: Specimen
     let sow: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         ScrollView {
@@ -116,16 +118,18 @@ struct SpecimenView: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(Palette.accentFill)
                 .controlSize(.large)
                 Text("Откроется «Добавить» с этим видом и его сроками — останется дать кличку.")
                     .font(Typography.settingNote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 6)
             }
             .padding(.horizontal, Metrics.contentMargin)
             .padding(.top, 4)
             .padding(.bottom, 40)
+            .frame(maxWidth: Metrics.readingWidth)
         }
         .background { SproutBackground() }
         .navigationTitle(specimen.title)
@@ -135,20 +139,23 @@ struct SpecimenView: View {
     }
 
     private var head: some View {
-        HStack(spacing: 16) {
+        let layout = type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
             SpecimenBadge(preset: specimen.preset, side: 72)
             VStack(alignment: .leading, spacing: 4) {
                 Text(specimen.title)
                     .font(Typography.figure)
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(2)
+                    .lineLimit(type.isAccessibilitySize ? nil : 2)
                     .minimumScaleFactor(0.7)
                 Text(Blueprint.stock(specimen.preset).source)
                     .font(Typography.settingNote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
         }
         .padding(Metrics.groupPadding)
         .sproutPlate(in: RoundedRectangle(cornerRadius: Metrics.cardRadius,
@@ -186,7 +193,10 @@ struct SpecimenView: View {
     }
 
     private func row(_ fact: Fact) -> some View {
-        HStack(spacing: 12) {
+        let layout = type >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Image(systemName: fact.icon)
                 .font(Typography.settingRow)
                 .foregroundStyle(Palette.accent)
@@ -194,11 +204,11 @@ struct SpecimenView: View {
             Text(fact.title)
                 .font(Typography.settingRow)
                 .foregroundStyle(Palette.ink)
-            Spacer(minLength: 8)
+            if type < .xxLarge { Spacer(minLength: 8) }
             Text(fact.value)
                 .font(Typography.settingNote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Palette.secondaryText)
+                .multilineTextAlignment(type >= .xxLarge ? .leading : .trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -215,12 +225,12 @@ struct SpecimenRow: View {
                 Text(specimen.title)
                     .font(Typography.settingRow)
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let days = specimen.watering {
                     Text(Lang.format("Полив %@", Species.periodPhrase(days)))
                         .font(Typography.settingNote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 8)

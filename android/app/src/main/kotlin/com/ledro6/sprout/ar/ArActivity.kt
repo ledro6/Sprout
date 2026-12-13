@@ -7,7 +7,19 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
+import com.ledro6.sprout.R
+import com.ledro6.sprout.model.Lang
 import com.ledro6.sprout.app.LocalSprout
 import com.ledro6.sprout.app.Sprout
 import com.ledro6.sprout.design.SproutTheme
@@ -29,7 +41,30 @@ class ArActivity : AppCompatActivity() {
             CompositionLocalProvider(LocalSprout provides sprout) {
                 // Поверх камеры читается тёмная тема: светлые плашки на фото слепят.
                 SproutTheme(dark = true, dynamic = sprout.settings.dynamicColor) {
-                    ArScreen(ids, close = ::finish)
+                    // До первого кадра камеры и создания сессии ARCore.
+                    var ready by rememberSaveable { mutableStateOf(false) }
+                    if (ready) {
+                        ArScreen(ids, close = ::finish)
+                    } else {
+                        AlertDialog(
+                            onDismissRequest = ::finish,
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.ar_provider_notice))
+                                    TextButton(onClick = {
+                                        val url = "https://policies.google.com/privacy".toUri()
+                                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                                    }) { Text(stringResource(R.string.google_privacy_policy)) }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { ready = true }) { Text(Lang.text("Открыть")) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = ::finish) { Text(Lang.text("Отмена")) }
+                            },
+                        )
+                    }
                 }
             }
         }

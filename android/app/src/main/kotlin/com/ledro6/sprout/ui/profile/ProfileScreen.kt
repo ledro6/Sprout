@@ -386,7 +386,8 @@ private fun Rivals(modifier: Modifier) {
 
 @Composable
 private fun More(go: Go, modifier: Modifier) {
-    val garden = LocalSprout.current.garden
+    val sprout = LocalSprout.current
+    val garden = sprout.garden
     var erasing by remember { mutableStateOf(false) }
     SproutGroup(Lang.text("Ещё"), modifier) {
         SproutLink(Lang.text("Настройки"), R.drawable.ic_settings, onClick = go::settings)
@@ -413,6 +414,7 @@ private fun More(go: Go, modifier: Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     erasing = false
+                    sprout.bin.commit()
                     garden.erase()
                     Feel.toss()
                 }) { Text(Lang.text("Стереть"), color = MaterialTheme.colorScheme.error) }

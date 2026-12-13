@@ -14,7 +14,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.ledro6.sprout.model.Lang
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,11 +96,13 @@ class MainActivity : AppCompatActivity() {
         val nav = rememberNavController()
         val go = remember(nav) { Go(nav) { ids -> startActivity(ArActivity.intent(this, ids)) } }
         LaunchedEffect(Unit) { Effects.run { Feel.sprout() } }
-        // Часы сада: раз в секунду сад подсыхает.
+        // После возврата пересчитываем прошедшее время одним тактом.
         LaunchedEffect(Unit) {
-            while (true) {
-                delay(1_000)
-                sprout.garden.advance()
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    sprout.garden.advance()
+                    delay(60_000)
+                }
             }
         }
         // Вкладка из ярлыка — когда навигация уже собрана: на холодном старте
@@ -117,8 +126,46 @@ class MainActivity : AppCompatActivity() {
                     TourGate.open = false
                 }
             }
-            if (Lock.locked) LockScreen()
+            if (Lock.locked) LockScreen() else GardenDialogs()
         }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun GardenDialogs() {
+        val garden = sprout.garden
+        val bin = sprout.bin
+        if (garden.unreadable || garden.writeFailed) {
+            AlertDialog(
+                onDismissRequest = {},
+                text = { Text(stringResource(if (garden.unreadable) R.string.garden_read_error else R.string.garden_write_error)) },
+                confirmButton = {
+                    TextButton(onClick = { if (garden.unreadable) garden.reload() else garden.save() }) {
+                        Text(Lang.text("Ещё раз"))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { if (garden.unreadable) finish() else moveTaskToBack(true) }) {
+                        Text(Lang.text("Закрыть"))
+                    }
+                },
+            )
+            return
+        }
+        val removal = bin.confirmRemoval ?: return
+        val plant = garden.plant(removal.first) ?: return
+        AlertDialog(
+            onDismissRequest = { bin.confirmRemoval = null },
+            title = { Text(stringResource(R.string.confirm_remove_plant, plant.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    bin.confirmRemoval = null
+                    bin.toss(plant.id, removal.second)
+                }) { Text(Lang.text("Удалить")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { bin.confirmRemoval = null }) { Text(Lang.text("Отмена")) }
+            },
+        )
     }
 
     override fun onNewIntent(intent: Intent) {

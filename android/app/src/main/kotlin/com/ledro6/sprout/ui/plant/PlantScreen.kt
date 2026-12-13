@@ -132,7 +132,7 @@ fun PlantScreen(id: String, go: Go) {
                             { Text(Lang.text("Удалить"), color = MaterialTheme.colorScheme.error) },
                             {
                                 menu = false
-                                sprout.bin.toss(id, spot)
+                                sprout.bin.confirmRemoval = id to spot
                             },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.error) },
                         )

@@ -13,22 +13,29 @@ import SwiftUI
 @Observable
 final class Sensors: NSObject {
     static let shared = Sensors()
+    static let homeAvailable = Bundle.main.object(forInfoDictionaryKey: "SproutHome") as? Bool == true
 
     /// Датчик, который нашёлся рядом или в «Доме».
     struct Found: Identifiable, Hashable {
         var kind: Sensor.Kind
         var id: String
         var name: String
-        /// Комната в «Доме» или сила сигнала.
+        /// Комната в «Доме» или «Рядом / Далеко».
         var detail: String?
+        /// Сигнал в дБм — мелко, для тех, кому нужны подробности.
+        var signal: String?
     }
 
     private(set) var found: [Found] = []
     private(set) var scanning = false
     /// Bluetooth выключен или запрещён — искать нечем.
     private(set) var blind = false
+    /// Bluetooth запрещён для Sprout — поможет только «Открыть Настройки».
+    private(set) var denied = false
     /// «Дом» не отвечает — почему.
     private(set) var homeless: String?
+    /// Доступ к «Дому» запрещён — нужна кнопка в Настройки.
+    private(set) var homeDenied = false
     /// «Дом» спросили и ждём: список его датчиков ещё не пришёл.
     private(set) var asking = false
 
@@ -58,13 +65,14 @@ final class Sensors: NSObject {
         found = []
         homeless = nil
         scanning = true
-        asking = true
-        bluetooth {
-            $0.scanForPeripherals(withServices: nil, options: [
+        asking = Self.homeAvailable
+        bluetooth { [weak self] central in
+            guard self?.scanning == true else { return }
+            central.scanForPeripherals(withServices: nil, options: [
                 CBCentralManagerScanOptionAllowDuplicatesKey: false,
             ])
         }
-        house()
+        if Self.homeAvailable { house() }
         stopper?.cancel()
         stopper = Task { [weak self] in
             try? await Task.sleep(for: .seconds(10))
@@ -93,7 +101,8 @@ final class Sensors: NSObject {
         guard let sensor = Garden.shared.plant(id: id)?.sensor else { return }
         switch sensor.kind {
         case .flora: read(flora: sensor, for: id)
-        case .home: read(home: sensor, for: id)
+        case .home:
+            if Self.homeAvailable { read(home: sensor, for: id) }
         }
     }
 
@@ -131,6 +140,7 @@ final class Sensors: NSObject {
 
     /// Bluetooth включается лениво: первое обращение и спросит разрешение.
     private func bluetooth(_ work: @escaping (CBCentralManager) -> Void) {
+        if let central, [.unauthorized, .unsupported].contains(central.state) { return }
         if let central, central.state == .poweredOn {
             work(central)
             return
@@ -159,8 +169,11 @@ final class Sensors: NSObject {
     /// Все датчики влажности «Дома».
     private func gather(_ manager: HMHomeManager) {
         asking = false
-        if manager.authorizationStatus.contains(.restricted) {
-            homeless = Lang.text("Доступ к «Дому» запрещён — разрешите его в Настройках → Sprout.")
+        let access = manager.authorizationStatus
+        homeDenied = access.contains(.restricted)
+            || (access.contains(.determined) && !access.contains(.authorized))
+        if homeDenied {
+            homeless = Lang.text("Нужен доступ к «Дому», чтобы найти датчик.")
             return
         }
         for home in manager.homes {
@@ -175,8 +188,8 @@ final class Sensors: NSObject {
                 }
             }
         }
-        if manager.homes.isEmpty {
-            homeless = Lang.text("В «Доме» пусто. Если датчики там есть — возможно, приложению не включили HomeKit в Xcode.")
+        if found.allSatisfy({ $0.kind != .home }) {
+            homeless = Lang.text("Датчиков в «Доме» не найдено. Добавьте датчик в приложении «Дом» или выберите из списка выше.")
         }
     }
 
@@ -225,7 +238,11 @@ extension Sensors: @preconcurrency CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         blind = central.state == .poweredOff || central.state == .unauthorized
             || central.state == .unsupported
-        guard central.state == .poweredOn else { return }
+        denied = central.state == .unauthorized
+        guard central.state == .poweredOn else {
+            if blind { waiting.removeAll() }
+            return
+        }
         let queued = waiting
         waiting = []
         for work in queued { work() }
@@ -235,14 +252,15 @@ extension Sensors: @preconcurrency CBCentralManagerDelegate {
                         didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any],
                         rssi RSSI: NSNumber) {
+        guard scanning else { return }
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String
             ?? peripheral.name
         guard Flora.named(name) else { return }
         let id = peripheral.identifier.uuidString
         guard !found.contains(where: { $0.id == id }) else { return }
         found.append(Found(kind: .flora, id: id, name: name ?? "Flower Care",
-                           detail: Lang.format("Сигнал %lld дБм",
-                                               RSSI.intValue)))
+                           detail: Sensor.distance(RSSI.intValue),
+                           signal: Lang.format("%lld дБм", RSSI.intValue)))
     }
 
     func centralManager(_ central: CBCentralManager,

@@ -69,7 +69,9 @@ object StatsPeriod {
 
 /** Список растений в статистике: чаще, реже, суше. */
 enum class Board(private val key: String) {
-    MOST("Чаще всех"), LEAST("Реже всех"), DRIEST("Суше всех");
+    MOST(Lang.key("Чаще всех")),
+    LEAST(Lang.key("Реже всех")),
+    DRIEST(Lang.key("Суше всех"));
 
     val title: String get() = Lang.text(key)
 }

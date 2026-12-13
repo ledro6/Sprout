@@ -3,10 +3,7 @@ package com.ledro6.sprout.model
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-/**
- * Запись журнала: кого полили и когда. Время настоящее, а не садовое: по
- * садовым часам «сегодня» кончалось бы втрое чаще.
- */
+/** Запись журнала: кого полили и когда. */
 @Serializable
 data class Watering(
     val plant: String,

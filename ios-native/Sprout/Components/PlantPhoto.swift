@@ -88,11 +88,19 @@ enum Snapshot {
         guard let file = Shots.url(name),
               let image = UIImage(contentsOfFile: file.path)
         else { return nil }
-        cache.setObject(image, forKey: key)
+        // Размер JPEG на диске не отражает стоимость распакованного кадра:
+        // одна фотография 1024 × 1024 занимает около 4 МБ.
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        cache.setObject(image, forKey: key, cost: cost)
         return image
     }
 
-    private static let cache = NSCache<NSString, UIImage>()
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 96 * 1024 * 1024
+        cache.countLimit = 80
+        return cache
+    }()
 
     private static func shrink(_ image: UIImage) -> UIImage {
         let longest = max(image.size.width, image.size.height)

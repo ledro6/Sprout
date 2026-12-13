@@ -4,6 +4,7 @@
 
     python3 android/tool/make_resources.py build   # записать ресурсы
     python3 android/tool/make_resources.py check   # проверить, ничего не пишет
+    python3 android/tool/make_resources.py archive # тестовые переводы в app/build
 
 Таблицы iOS (tool/strings/<язык>.json) только читаются: ключ — русский
 текст, перевод — строка или формы числа. Строки, которые есть только на
@@ -20,6 +21,7 @@ android/strings/<язык>.json, в том же виде. Где перевод 
 Проверка ловит: ключ из кода без перевода, лишние ключи в таблице Android,
 разные подстановки в ключе и переводе, неполные формы числа.
 """
+from functools import lru_cache
 import hashlib
 import json
 import re
@@ -37,6 +39,7 @@ KOTLIN = ANDROID / "app" / "src" / "main" / "kotlin"
 TABLE_KT = KOTLIN / "com" / "ledro6" / "sprout" / "platform" / "StringTable.kt"
 FILE = "sprout_strings.xml"
 
+SHIPPING = ("en", "ru")
 LANGS = [
     "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr",
     "gu", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "kn", "ko", "lt",
@@ -122,9 +125,7 @@ def strings(lang):
             if not k.startswith("_")}
     extra = {k: v for k, v in load(OVERLAY, lang).items()
              if not k.startswith("_")}
-    clash = set(base) & set(extra)
-    if clash:
-        raise SystemExit(f"{lang}: ключи и в iOS, и в Android: {sorted(clash)[:3]}")
+    # Если iOS позднее добавит такой же ключ, сохраняем перевод Android.
     base.update(extra)
     # Замены: перевод iOS, где сказано «iPhone», а на Android это телефон.
     base.update({k: v for k, v in load(OVERRIDES, lang).items() if not k.startswith("_")})
@@ -136,8 +137,10 @@ def plural_keys():
     return {k for k, v in strings("en").items() if isinstance(v, dict)}
 
 
+@lru_cache(maxsize=1)
 def all_keys():
-    return set(strings("en"))
+    """В ресурсах только используемые Android-строки. У iOS свой цикл выпуска."""
+    return set(used()) & set(strings("en"))
 
 
 def name(key, prefix):
@@ -251,18 +254,22 @@ def locales_config():
     lines = ['<?xml version="1.0" encoding="utf-8"?>',
              "<!-- Собрано android/tool/make_resources.py — не править руками. -->",
              '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">']
-    for lang in LANGS:
+    for lang in SHIPPING:
         lines.append(f'    <locale android:name="{lang}" />')
     lines.append("</locale-config>")
     return "\n".join(lines) + "\n"
 
 
-def outputs():
+def outputs(archive=False):
     files = {}
-    for lang in LANGS:
+    destination = ANDROID / "app" / "build" / "generated" / "archivedLocales" if archive else RES
+    languages = [lang for lang in LANGS if lang not in SHIPPING] if archive else SHIPPING
+    for lang in languages:
         text = resources(lang)
         for folder in FOLDERS.get(lang, [f"values-{lang}"]):
-            files[RES / folder / FILE] = text
+            files[destination / folder / FILE] = text
+    if archive:
+        return files
     files[TABLE_KT] = table_kotlin()
     files[RES / "xml" / "locales_config.xml"] = locales_config()
     return files
@@ -304,6 +311,11 @@ def literal_at(text, at):
         at = glue.end()
 
 
+# В демонстрационном саду имя и вид передаются в Lang.text через параметры p.
+SEED_PLANT = re.compile(r'\bp\("[^"]+",\s*"([^"]+)",\s*"([^"]+)",')
+
+
+@lru_cache(maxsize=1)
 def used():
     """Ключи из кода Android: откуда каждый."""
     found = {}
@@ -311,6 +323,10 @@ def used():
         if path == TABLE_KT:
             continue
         text = path.read_text(encoding="utf-8")
+        if path.name == "Plants.kt":
+            for match in SEED_PLANT.finditer(text):
+                for key in match.groups():
+                    found.setdefault(key, str(path.relative_to(ANDROID)))
         for match in OPEN.finditer(text):
             key = literal_at(text, match.end())
             if key is None:
@@ -388,14 +404,15 @@ def check():
     return 1 if problems else 0
 
 
-def build():
-    for path, text in outputs().items():
+def build(archive=False):
+    for path, text in outputs(archive).items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    print(f"ресурсы: {len(LANGS)} языков, строк {len(all_keys())}")
+    count = len(LANGS) - len(SHIPPING) if archive else len(SHIPPING)
+    print(f"ресурсы: {count} языков, строк {len(all_keys())}")
     return 0
 
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else "check"
-    sys.exit(build() if command == "build" else check())
+    sys.exit(build(archive=command == "archive") if command in ("build", "archive") else check())

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8ef">
+  <meta name="description" content="Sprout напоминает о поливе комнатных растений, хранит историю ухода и показывает, кому сегодня нужна вода. Для iPhone, Apple Watch и Android.">
+  <title>Sprout — уход за комнатными растениями</title>
+  <link rel="icon" href="assets/icon.png">
+  <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/monstera.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script src="sprout.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="masthead wrap">
+    <a class="brand" href="index.html" aria-current="page"><img src="assets/icon.png" width="40" height="40" alt="">Sprout</a>
+    <nav aria-label="Основное меню">
+      <a href="#features">Возможности</a>
+      <a href="#watch">Apple Watch</a>
+      <a href="support.html">Поддержка</a>
+    </nav>
+    <a class="guide" href="support.html#start">Как начать <span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></a>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap hero-inner">
+        <div class="intro">
+          <h1 id="headline">Поливайте<br><em>вовремя.</em></h1>
+          <p>Sprout запомнит ритм каждого растения и&nbsp;напомнит, когда пора достать лейку.</p>
+          <a class="action" href="#features">Как это работает <span aria-hidden="true">↓</span></a>
+          <p class="platforms">Для iPhone, Apple Watch и Android</p>
+        </div>
+        <div class="preview">
+          <div class="phone">
+            <img id="garden" src="assets/home_light.webp" width="780" height="1696" alt="Главная Sprout в светлой теме. В спальне два растения, одно из них пора полить.">
+          </div>
+          <div class="theme-switch" role="group" aria-label="Тема на экране телефона" hidden>
+            <button type="button" aria-label="Светлая тема" title="Светлая тема" aria-pressed="true" data-theme="light">
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.3"/>
+                <path d="M12 1v2.3M12 20.7V23M1 12h2.3M20.7 12H23M4.2 4.2l1.6 1.6m12.4 12.4 1.6 1.6M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/>
+              </svg>
+            </button>
+            <button type="button" aria-label="Тёмная тема" title="Тёмная тема" aria-pressed="false" data-theme="dark">
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 14.3A9.5 9.5 0 0 1 9.7 3 9.5 9.5 0 1 0 21 14.3Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap features" id="features" aria-labelledby="feature-title">
+      <div class="steps">
+        <h2 id="feature-title">У каждого свой <em>ритм.</em></h2>
+        <details open>
+          <summary>Добавьте растение</summary>
+          <p>Сфотографируйте любимый фикус или введите название сами. Выберите комнату и задайте интервал между поливами.</p>
+          <img src="assets/add_frame.webp" width="780" height="1696" loading="lazy" alt="Подготовка снимка монстеры для карточки растения">
+        </details>
+        <details>
+          <summary>Отмечайте поливы</summary>
+          <p>Когда придёт напоминание, проверьте землю. Если она подсохла, полейте растение и отметьте полив. Sprout отсчитает следующий срок от этой даты.</p>
+          <img src="assets/plant.webp" width="780" height="1696" loading="lazy" alt="Карточка растения с кнопкой «Полить сейчас» и сроками подкормки и пересадки">
+        </details>
+        <details>
+          <summary>Следите за изменениями</summary>
+          <p>Посмотрите в статистике, как часто вы брались за лейку за неделю или месяц. В журнале видно, когда и какое растение вы поливали.</p>
+          <img src="assets/stats.webp" width="780" height="1696" loading="lazy" alt="Статистика поливов за неделю с разбивкой по дням">
+        </details>
+      </div>
+      <div class="demo" hidden aria-hidden="true">
+        <div class="phone"><img width="780" height="1696" alt=""></div>
+      </div>
+    </section>
+    <section class="watch" id="watch" aria-labelledby="watch-title">
+      <div class="wrap watch-inner">
+        <div>
+          <h2 id="watch-title">Сад на <em>запястье.</em></h2>
+          <p>Откройте Sprout на Apple Watch. Сверху окажутся растения, которым вода нужна в первую очередь. Выберите одно и отметьте полив прямо на часах.</p>
+          <a href="support.html#devices">Совместимость устройств <span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></a>
+        </div>
+        <div class="watch-case">
+          <img src="assets/watch.webp" width="615" height="753" loading="lazy" alt="Apple Watch показывает три растения из двух комнат в порядке срочности полива">
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="index.html"><img src="assets/icon.png" width="34" height="34" alt="">Sprout</a>
+    <a href="support.html">Поддержка</a>
+    <a href="privacy.html">Конфиденциальность</a>
+  </footer>
+</body>
+</html>

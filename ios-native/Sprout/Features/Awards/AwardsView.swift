@@ -12,8 +12,14 @@ struct AwardsView: View {
     @State private var trophies = Trophies()
     @State private var open: Award?
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12,
-                                    alignment: .top)]
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .body) private var cellWidth: CGFloat = 96
+
+    private var columns: [GridItem] {
+        let size: GridItem.Size = type.isAccessibilitySize
+            ? .flexible() : .adaptive(minimum: max(96, cellWidth))
+        return [GridItem(size, spacing: 12, alignment: .top)]
+    }
 
     var body: some View {
         ScrollView {
@@ -25,7 +31,7 @@ struct AwardsView: View {
             }
             .padding(.horizontal, Metrics.contentMargin)
             .padding(.top, 4)
-            .padding(.bottom, 40)
+            .padding(.bottom, Metrics.barGap)
         }
         .background { SproutBackground() }
         .navigationTitle("Награды")
@@ -33,7 +39,8 @@ struct AwardsView: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .sproutSettledEdge()
         .onAppear { recount() }
-        .onChange(of: garden.log.count) { _, _ in recount() }
+        .onChange(of: garden.log) { recount() }
+        .onChange(of: garden.roster) { recount() }
         .sheet(item: $open) { award in
             AwardSheet(award: award,
                        count: cabinet.count(award, in: trophies))
@@ -44,7 +51,7 @@ struct AwardsView: View {
         Text(Lang.format("Получено %1$lld из %2$lld", cabinet.total,
                          Award.total))
             .font(Typography.settingNote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.secondaryText)
             .contentTransition(.numericText())
             .padding(.leading, 6)
     }
@@ -52,8 +59,9 @@ struct AwardsView: View {
     private func shelf(_ group: Award.Group) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(group.title)
+                .accessibilityAddTraits(.isHeader)
                 .font(Typography.groupTitle)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .padding(.leading, 6)
             LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(group.awards) { award in
@@ -77,16 +85,16 @@ struct AwardsView: View {
                 .font(Typography.cardTitle)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .lineLimit(type.isAccessibilitySize ? nil : 3)
                 .fixedSize(horizontal: false, vertical: true)
             Pips(award: award, level: level)
             Text(Self.status(award, level: level,
                              count: cabinet.count(award, in: trophies),
                              cabinet: cabinet))
                 .font(Typography.cardCaption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .monospacedDigit()
-                .lineLimit(1)
+                .lineLimit(type.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
@@ -159,9 +167,15 @@ struct AwardSheet: View {
     private let cabinet = Cabinet.shared
 
     @State private var picked: Int?
+    /// Знак переворота медали: по направлению листания (см. MedalStage).
+    @State private var turnSign: Double = 1
+
+    private var current: Int {
+        picked ?? max(cabinet.level(award), 1)
+    }
 
     private var shown: Rank {
-        Rank(award, picked ?? max(cabinet.level(award), 1))
+        Rank(award, current)
     }
 
     var body: some View {
@@ -170,9 +184,11 @@ struct AwardSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    MedalStage(rank: rank, earned: earned != nil, date: earned)
-                        .id(rank)
-                        .frame(height: 300)
+                    MedalStage(rank: rank, earned: earned != nil, date: earned,
+                               turnSign: turnSign)
+                        .containerRelativeFrame(.vertical) { height, _ in
+                            min(300, max(150, height * 0.55))
+                        }
                     VStack(spacing: 8) {
                         Text(rank.title)
                             .font(Typography.welcome)
@@ -180,13 +196,13 @@ struct AwardSheet: View {
                             .multilineTextAlignment(.center)
                         Text(rank.detail)
                             .font(Typography.settingRow)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.secondaryText)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                         if let earned {
                             Text(Lang.format("Получена %@", AwardsView.day(earned)))
                                 .font(Typography.settingNote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.secondaryText)
                                 .padding(.top, 4)
                         } else if rank.goal > 1 {
                             ProgressView(value: Double(min(count, rank.goal)),
@@ -196,7 +212,7 @@ struct AwardSheet: View {
                                 .padding(.top, 8)
                             Text(AwardsView.left(rank, count))
                                 .font(Typography.settingNote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.secondaryText)
                                 .monospacedDigit()
                         }
                     }
@@ -206,14 +222,26 @@ struct AwardSheet: View {
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 32)
+                .frame(maxWidth: Metrics.readingWidth)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") { dismiss() }
+                    Button("Закрыть", role: .close) { dismiss() }
                 }
             }
         }
         .presentationDetents([.large])
+    }
+
+    /// Переход на ступень: медаль сама переворачивается в MedalStage. Знак
+    /// поворота — по листанию: вперёд (выше уровень) и назад — разные стороны.
+    /// Повторное нажатие во время переворота не накладывается: новая ступень
+    /// ждёт конца текущего переворота (см. MedalStage).
+    private func pick(_ level: Int) {
+        guard level != current else { return }
+        Feel.pick()
+        turnSign = level > current ? -1 : 1
+        picked = level
     }
 
     /// Ступени по порядку: медаль, название и дата или сколько осталось.
@@ -223,8 +251,7 @@ struct AwardSheet: View {
                 let rank = Rank(award, level)
                 let date = cabinet.date(rank)
                 Button {
-                    withAnimation(Motion.pill) { picked = level }
-                    Feel.pick()
+                    pick(level)
                 } label: {
                     HStack(spacing: 12) {
                         MedalBadge(rank: rank, earned: date != nil)
@@ -236,7 +263,7 @@ struct AwardSheet: View {
                             Text(date.map(AwardsView.day)
                                  ?? AwardsView.left(rank, count))
                                 .font(Typography.settingNote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.secondaryText)
                                 .monospacedDigit()
                         }
                         Spacer(minLength: 8)

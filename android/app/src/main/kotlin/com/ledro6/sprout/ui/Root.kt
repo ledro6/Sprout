@@ -60,11 +60,11 @@ import com.ledro6.sprout.ui.stats.StatsScreen
 
 /** Вкладки внизу — те же пять, что на iPhone. */
 enum class Tab(val route: String, val icon: Int, val selectedIcon: Int, val key: String) {
-    HOME("home", R.drawable.ic_home, R.drawable.ic_home_fill, "Главная"),
-    STATS("stats", R.drawable.ic_bar_chart, R.drawable.ic_bar_chart, "Статистика"),
-    ADD("add", R.drawable.ic_add_circle, R.drawable.ic_add_circle_fill, "Добавить"),
-    PROFILE("profile", R.drawable.ic_person, R.drawable.ic_person_fill, "Профиль"),
-    SEARCH("search", R.drawable.ic_search, R.drawable.ic_search, "Поиск");
+    HOME("home", R.drawable.ic_home, R.drawable.ic_home_fill, Lang.key("Главная")),
+    STATS("stats", R.drawable.ic_bar_chart, R.drawable.ic_bar_chart, Lang.key("Статистика")),
+    ADD("add", R.drawable.ic_add_circle, R.drawable.ic_add_circle_fill, Lang.key("Добавить")),
+    PROFILE("profile", R.drawable.ic_person, R.drawable.ic_person_fill, Lang.key("Профиль")),
+    SEARCH("search", R.drawable.ic_search, R.drawable.ic_search, Lang.key("Поиск"));
 
     val title: String get() = Lang.text(key)
 }

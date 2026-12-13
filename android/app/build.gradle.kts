@@ -8,16 +8,41 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
+// Тесты старых переводов используют отдельный запуск отладочной сборки.
+val testArchivedLocales = providers.gradleProperty("testArchivedLocales").orNull.toBoolean()
+
+if (testArchivedLocales) {
+    val archiveFolder = layout.buildDirectory.dir("generated/archivedLocales")
+    val generateArchivedLocales = tasks.register<Exec>("generateArchivedLocales") {
+        workingDir(rootDir)
+        commandLine("python3", "tool/make_resources.py", "archive")
+        inputs.files(rootProject.file("tool/make_resources.py"), rootProject.file("strings"), rootProject.file("../tool/strings"))
+        inputs.dir("src/main/kotlin")
+        outputs.dir(archiveFolder)
+    }
+    android.sourceSets.getByName("debug").res.srcDir(archiveFolder)
+    tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(generateArchivedLocales) }
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType != "debug" || !testArchivedLocales) {
+            variant.androidResources.localeFilters.addAll("en", "ru")
+        }
+    }
+}
+
 android {
     namespace = "com.ledro6.sprout"
     compileSdk = 37
+    compileSdkMinor = 0
 
     defaultConfig {
         applicationId = "com.ledro6.sprout"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // APK на каждый процессор и общий на все: arm64 — почти любой телефон
@@ -32,16 +57,7 @@ android {
         }
     }
 
-    buildTypes {
-        release {
-            // Сжатие выключено нарочно: сборка пробная, а проверить
-            // ужатый код без телефона нечем.
-            isMinifyEnabled = false
-            // Подпись отладочным ключом: APK ставится на любой телефон как
-            // есть. Для Google Play нужен свой ключ.
-            signingConfig = signingConfigs.getByName("debug")
-        }
-    }
+    // Для Google Play ключ загрузки задаёт владелец при экспорте подписанного AAB.
 
     buildFeatures {
         compose = true
@@ -63,16 +79,17 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "4g"
+                it.systemProperty("sprout.testArchivedLocales", testArchivedLocales && it.name == "testDebugUnitTest")
                 // Robolectric на JDK 21 лезет во внутренности java.base.
                 it.jvmArgs(
                     "--add-exports", "java.base/jdk.internal.access=ALL-UNNAMED",
                     "--add-opens", "java.base/java.io=ALL-UNNAMED",
                     "--add-opens", "java.base/java.lang=ALL-UNNAMED",
                 )
-                // Образ Android для Robolectric — с зеркала Maven Central.
+                // Образ Android для Robolectric — из Maven Central.
                 it.systemProperty(
                     "robolectric.dependency.repo.url",
-                    "https://maven-central.storage-download.googleapis.com/maven2",
+                    "https://repo.maven.apache.org/maven2",
                 )
             }
         }
@@ -85,7 +102,7 @@ android {
     }
 
     bundle {
-        // Язык выбирают в самом приложении — в сборке нужны все переводы.
+        // Оба языка доступны без дополнительной загрузки.
         language { enableSplit = false }
     }
 

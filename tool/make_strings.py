@@ -53,11 +53,8 @@ SHORTCUTS = APP / "AppShortcuts.xcstrings"
 INFOPLIST = APP / "InfoPlist.xcstrings"
 SOURCE = "ru"
 
-# Строка без перевода хоть на один язык — ошибка. Сейчас переводы на
-# паузе (False): новые строки в таблицы других языков не пишутся, система
-# покажет русский текст, а уже переведённое по-прежнему проверяется
-# целиком. Вернуть строгость — True.
-TRANSLATIONS_REQUIRED = False
+# В поставку попадают только полностью переведённые языки.
+RELEASE_LANGS = (SOURCE, "en")
 
 # Языки интерфейса iPhone. Региональные варианты английского, испанского,
 # французского и китайского (Гонконг) система берёт из основного языка сама;
@@ -269,6 +266,8 @@ ALLOW = {
     "Sprout/Model/Core/Pulse.swift": [r"^[а-яё]+$"],
     "Sprout/Model/Garden/Climate.swift": [r"^[а-яё]+$"],
     "Sprout/Model/Garden/Family.swift": [r"^[а-яё]+$"],
+    # Слова совета полить — для проверки ответа модели, см. `Sage.pours`.
+    "Sprout/Model/Recognition/Sage.swift": [r"^[а-яё ]+$"],
 }
 
 
@@ -318,34 +317,34 @@ def catalog(strings):
                       ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
-def assemble():
+def assemble(languages=RELEASE_LANGS):
     """Все три каталога — текстом, как их запишет `build`."""
     keys, phrases, _ = extract()
-    tables = {lang: load(lang) for lang in LANGS}
+    tables = {lang: load(lang) for lang in languages}
     strings = {}
     for key in sorted(keys):
-        local = {lang: entry(tables[lang][key]) for lang in LANGS
+        local = {lang: entry(tables[lang][key]) for lang in languages
                  if key in tables[lang]}
         item = {"extractionState": "manual"}
         if local:
             item["localizations"] = local
         strings[key] = item
 
-    spoken = {lang: section(lang, "_shortcuts") for lang in LANGS}
+    spoken = {lang: section(lang, "_shortcuts") for lang in languages}
     said = {}
     for key in sorted(phrases):
-        local = {lang: unit(spoken[lang][key]) for lang in LANGS
+        local = {lang: unit(spoken[lang][key]) for lang in languages
                  if lang != SOURCE and key in spoken[lang]}
         item = {"extractionState": "manual"}
         if local:
             item["localizations"] = local
         said[key] = item
 
-    asked = {lang: section(lang, "_infoplist") for lang in LANGS}
+    asked = {lang: section(lang, "_infoplist") for lang in languages}
     plist = {}
     for key, texts in sorted(usages().items()):
         text = sorted(texts)[0]
-        local = {lang: unit(asked[lang][text]) for lang in LANGS
+        local = {lang: unit(asked[lang][text]) for lang in languages
                  if lang != SOURCE and text in asked[lang]}
         local[SOURCE] = unit(text)
         plist[key] = {"extractionState": "manual", "localizations": local}
@@ -357,7 +356,7 @@ def build():
     for path, text in assemble().items():
         path.write_text(text, encoding="utf-8")
         count = len(json.loads(text)["strings"])
-        print(f"{path.relative_to(ROOT)}: строк {count}, языков {len(LANGS)}")
+        print(f"{path.relative_to(ROOT)}: строк {count}, языков {len(RELEASE_LANGS)}")
     return 0
 
 
@@ -401,11 +400,10 @@ def check_values(lang, name, keys, values, problems, counted=()):
                         f"{extra[:5]}{'…' if len(extra) > 5 else ''}")
     lost = [key for key in keys if key not in values]
     if lost and lang != SOURCE:
-        if TRANSLATIONS_REQUIRED:
+        if lang in RELEASE_LANGS:
             problems.append(f"{lang}{name}: без перевода {len(lost)} из "
                             f"{len(keys)}, например «{lost[0]}»")
-        else:
-            UNTRANSLATED.update(lost)
+
 
 
 def check_phrases(lang, phrases, spoken, problems):
@@ -428,9 +426,6 @@ def check_phrases(lang, phrases, spoken, problems):
                             f"переведены одинаково")
         seen[folded] = key
 
-
-# Строки без перевода хоть на один язык — для сводки, пока переводы на паузе.
-UNTRANSLATED = set()
 
 WORD = re.compile(r"[^\W\d_]{4,}")
 
@@ -504,10 +499,7 @@ def check():
             print(f"  … и ещё {len(problems) - 60}")
         return 1
     print(f"строки сходятся: {len(keys)} ключей, фраз Siri {len(phrases)}, "
-          f"разрешений {len(texts)}, языков {len(LANGS)}")
-    if UNTRANSLATED:
-        print(f"переводы на паузе: {len(UNTRANSLATED)} строк пока только "
-              f"по-русски")
+          f"разрешений {len(texts)}, в сборке {', '.join(RELEASE_LANGS)}")
     return 0
 
 
@@ -541,6 +533,10 @@ def prune():
 
 
 def main():
+    if sys.argv[1:] == ["test-catalog"]:
+        # Тесты склонения используют и архивные языки, например польский и арабский.
+        print(assemble(LANGS)[CATALOG])
+        return 0
     commands = {"build": build, "check": check, "prune": prune}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)

@@ -6,3 +6,6 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+
+# Корневое правило design/ относится только к выгрузке Figma.
+!app/src/main/kotlin/com/ledro6/sprout/design/

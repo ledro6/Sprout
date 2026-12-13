@@ -47,6 +47,7 @@ fun plantNamed(name: String, moisture: Double, dryingDays: Double) =
 class MemoryShelf(private var text: String? = null) : Shelf {
     val dropped = mutableListOf<String>()
     var writes = 0
+    override fun initial(now: Long) = Seed.state(now)
 
     override fun read(): GardenState? = text?.let { json.decodeFromString(GardenState.serializer(), it) }
 

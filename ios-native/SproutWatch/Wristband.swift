@@ -3,15 +3,14 @@ import Observation
 import WatchConnectivity
 import WidgetKit
 
-/// Сад на часах: что прислал телефон и что полили отсюда. Хранится в общей
-/// папке — её читает и циферблат.
+/// Общий с циферблатом слепок. Очередь поливов записываем тем же файлом
+/// до отправки: часы могут уснуть до активации WCSession или до ответа.
 @MainActor
 @Observable
 final class Wristband {
     static let shared = Wristband()
 
     private(set) var wrist: Wrist?
-
     @ObservationIgnored private let relay = Relay()
 
     private init() {
@@ -19,21 +18,27 @@ final class Wristband {
         relay.start()
     }
 
-    /// Посылка с телефона. Старая не перетирает новую: посылки ходят не
-    /// всегда по порядку, а полив с часов новее того, что телефон собрал до
-    /// него.
-    func take(_ data: Data) {
+    func take(_ data: Data, acknowledging id: String?) {
         guard let fresh = Wrist.decoded(data) else { return }
-        if let wrist, fresh.older(than: wrist) { return }
-        keep(fresh)
+        var current = wrist ?? fresh
+        current.receive(fresh, acknowledging: id)
+        if current != wrist { keep(current) }
     }
 
-    /// Полили с часов — сразу здесь и на циферблате, телефону — вдогонку.
-    func water(_ id: String) {
-        guard var current = wrist else { return }
-        current.water(id)
+    func water(_ id: String, anyway: Bool = false) -> Bool {
+        let now = Date()
+        guard var current = wrist,
+              current.water(id, at: now, anyway: anyway) else { return false }
+        let request = Wrist.Request(id: UUID().uuidString, plant: id,
+                                    when: now, anyway: anyway)
+        current.pending = (current.pending ?? []) + [request]
         keep(current)
-        relay.water(id)
+        relay.deliver(request)
+        return true
+    }
+
+    func refresh() {
+        relay.refresh(wrist?.pending ?? [])
     }
 
     private func keep(_ fresh: Wrist) {
@@ -43,12 +48,10 @@ final class Wristband {
     }
 }
 
-/// Связь с телефоном. Отдельно от сада: система зовёт её не с главной
-/// очереди.
+/// Система вызывает делегат в фоне. Состояние отправки меняем на главной
+/// очереди, вместе с садом.
 final class Relay: NSObject, WCSessionDelegate {
-    /// Поливы, случившиеся до того, как связь поднялась. Только на главной
-    /// очереди: туда же приходит и подъём связи.
-    @MainActor private var waiting: [[String: Any]] = []
+    @MainActor private var sending: Set<String> = []
 
     func start() {
         guard WCSession.isSupported() else { return }
@@ -56,48 +59,73 @@ final class Relay: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    /// Телефон рядом — сразу, с ответом свежим садом; нет — посылкой, она
-    /// дойдёт, когда он проснётся.
     @MainActor
-    func water(_ id: String) {
-        let note: [String: Any] = [
-            Wrist.Key.water: id,
-            Wrist.Key.when: Date().timeIntervalSince1970,
-        ]
+    func refresh(_ waiting: [Wrist.Request]) {
+        guard WCSession.isSupported() else { return }
         let session = WCSession.default
         guard session.activationState == .activated else {
-            waiting.append(note)
+            session.activate()
             return
         }
+        for request in waiting { deliver(request) }
+        guard session.isReachable else { return }
+        // Нужен свежий сад и при первой установке, и после полива с виджета.
+        session.sendMessage([Wrist.Key.garden: true], replyHandler: Self.receive, errorHandler: nil)
+    }
+
+    @MainActor
+    func deliver(_ request: Wrist.Request) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              !sending.contains(request.id),
+              !session.outstandingUserInfoTransfers.contains(where: {
+                  $0.userInfo[Wrist.Key.request] as? String == request.id
+              }) else { return }
         guard session.isReachable else {
-            session.transferUserInfo(note)
+            session.transferUserInfo(request.message)
             return
         }
-        session.sendMessage(note, replyHandler: { reply in
-            guard let data = reply[Wrist.Key.garden] as? Data else { return }
-            Task { @MainActor in Wristband.shared.take(data) }
+        sending.insert(request.id)
+        session.sendMessage(request.message, replyHandler: { reply in
+            Self.receive(reply)
+            Task { @MainActor in self.sending.remove(request.id) }
         }, errorHandler: { _ in
-            session.transferUserInfo(note)
+            Task { @MainActor in
+                self.sending.remove(request.id)
+                if session.activationState == .activated {
+                    session.transferUserInfo(request.message)
+                }
+            }
         })
     }
 
-    // MARK: - WCSessionDelegate
+    private static func receive(_ note: [String: Any]) {
+        guard let data = note[Wrist.Key.garden] as? Data else { return }
+        let id = note[Wrist.Key.acknowledged] as? String
+        Task { @MainActor in Wristband.shared.take(data, acknowledging: id) }
+    }
 
     func session(_ session: WCSession,
                  activationDidCompleteWith state: WCSessionActivationState,
                  error: (any Error)?) {
         guard state == .activated else { return }
-        let data = session.receivedApplicationContext[Wrist.Key.garden] as? Data
-        Task { @MainActor in
-            for note in self.waiting { session.transferUserInfo(note) }
-            self.waiting.removeAll()
-            if let data { Wristband.shared.take(data) }
+        Self.receive(session.receivedApplicationContext)
+        Task { @MainActor in Wristband.shared.refresh() }
+    }
+
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        if session.isReachable {
+            Task { @MainActor in Wristband.shared.refresh() }
         }
     }
 
     func session(_ session: WCSession,
                  didReceiveApplicationContext context: [String: Any]) {
-        guard let data = context[Wrist.Key.garden] as? Data else { return }
-        Task { @MainActor in Wristband.shared.take(data) }
+        Self.receive(context)
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        Self.receive(userInfo)
     }
 }

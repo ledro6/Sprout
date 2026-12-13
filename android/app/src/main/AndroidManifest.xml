@@ -51,6 +51,11 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".ar.ArActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Sprout" />
+
         <!-- Камера кладёт снимок сюда; наружу больше ничего не отдаётся. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -1,10 +1,8 @@
 import Foundation
 import WatchConnectivity
 
-/// Часы: телефон шлёт им сад после каждой записи, они ему — поливы. Сад на
-/// часах — лёгкий слепок (`Wrist`), а не весь файл. Посылка ложится в
-/// контекст: часы получат последнюю, когда проснутся, даже если телефон к
-/// тому времени уснёт. Полив с часов будит приложение в фоне.
+/// Контекст несёт последний сад. Посылки с поливами подтверждаем отдельно:
+/// при потере ответа часы повторят полив с тем же временем и номером.
 final class WatchLink: NSObject, WCSessionDelegate {
     static let shared = WatchLink()
 
@@ -14,36 +12,65 @@ final class WatchLink: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    /// Нет часов или на них нет Sprout — слать некому.
     @MainActor
     func send() {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         guard session.activationState == .activated, session.isPaired,
               session.isWatchAppInstalled,
-              let data = Wrist.of(Garden.shared.rooms).encoded()
-        else { return }
+              let data = snapshot() else { return }
         try? session.updateApplicationContext([Wrist.Key.garden: data])
     }
 
-    /// Полив с часов — в сад, в журнал и обратно на часы.
+    /// Приложение могло спать, а за это время сад изменил виджет.
+    /// Закрытый файл после перезапуска телефона не означает, что сад пуст.
     @MainActor
-    private func water(_ id: String, at moment: Date) {
+    private func snapshot() -> Data? {
         let garden = Garden.shared
+        guard !garden.locked, !garden.damaged, !garden.saveFailed else { return nil }
         garden.reload()
         garden.advance()
-        _ = garden.water(id, at: min(moment, Date()))
+        return Wrist.of(garden.rooms).encoded()
     }
 
     @MainActor
-    private func reply() -> [String: Any] {
-        guard let data = Wrist.of(Garden.shared.rooms).encoded() else {
-            return [:]
+    private func process(_ note: [String: Any]) -> [String: Any] {
+        let garden = Garden.shared
+        guard !garden.locked, !garden.damaged, !garden.saveFailed else { return [:] }
+        let request = note[Wrist.Key.request] as? String
+        if let plant = note[Wrist.Key.water] as? String {
+            let now = Date()
+            let when = (note[Wrist.Key.when] as? Double)
+                .map(Date.init(timeIntervalSince1970:)) ?? now
+            let anyway = note[Wrist.Key.anyway] as? Bool ?? false
+            guard when.timeIntervalSince1970.isFinite else { return [:] }
+            garden.reload()
+            garden.advance(to: now)
+            water(plant, at: min(when, now), receivedAt: now, anyway: anyway)
         }
-        return [Wrist.Key.garden: data]
+        guard let data = snapshot() else { return [:] }
+        var result: [String: Any] = [Wrist.Key.garden: data]
+        result[Wrist.Key.acknowledged] = request
+        return result
     }
 
-    // MARK: - WCSessionDelegate
+    /// Запоздалый полив не отменяет более свежий полив или показание
+    /// датчика. Повтор посылки не должен ещё раз увлажнить землю.
+    @MainActor
+    private func water(_ id: String, at moment: Date, receivedAt now: Date,
+                       anyway: Bool) {
+        let garden = Garden.shared
+        guard let plant = garden.plant(id: id),
+              Twin.index(id, at: moment, in: garden.log) == nil else { return }
+        let newer = garden.log.contains { $0.plant == id && $0.when > moment }
+        let added: Bool
+        if newer || (!plant.estimated && (plant.wet ?? .distantPast) > moment) {
+            added = garden.addPast(id, at: moment, now: now)
+        } else {
+            added = garden.water(id, at: moment, receivedAt: now, anyway: anyway) != nil
+        }
+        if added { Journal.shared.waterTap(.watch) }
+    }
 
     func session(_ session: WCSession,
                  activationDidCompleteWith state: WCSessionActivationState,
@@ -54,32 +81,30 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     func sessionDidBecomeInactive(_ session: WCSession) {}
 
-    /// Сменили часы — связь заново, уже с новыми.
     func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
     }
 
-    /// Поставили Sprout на часы — пусть сразу получат сад.
     func sessionWatchStateDidChange(_ session: WCSession) {
         Task { @MainActor in self.send() }
     }
 
-    /// Часы рядом — полив сразу, в ответ свежий сад.
     func session(_ session: WCSession, didReceiveMessage message: [String: Any],
                  replyHandler: @escaping ([String: Any]) -> Void) {
-        let id = message[Wrist.Key.water] as? String
-        Task { @MainActor in
-            if let id { self.water(id, at: Date()) }
-            replyHandler(self.reply())
-        }
+        Task { @MainActor in replyHandler(self.process(message)) }
     }
 
-    /// Часы были далеко — полив дошёл позже, но записан мигом с часов.
-    func session(_ session: WCSession,
-                 didReceiveUserInfo userInfo: [String: Any]) {
-        guard let id = userInfo[Wrist.Key.water] as? String else { return }
-        let moment = (userInfo[Wrist.Key.when] as? Double)
-            .map(Date.init(timeIntervalSince1970:)) ?? Date()
-        Task { @MainActor in self.water(id, at: moment) }
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard userInfo[Wrist.Key.water] is String else { return }
+        Task { @MainActor in
+            let reply = self.process(userInfo)
+            guard !reply.isEmpty, session.activationState == .activated else { return }
+            if reply[Wrist.Key.acknowledged] != nil {
+                session.transferUserInfo(reply)
+            } else {
+                // На часах прежней версии подтверждения ещё нет.
+                try? session.updateApplicationContext(reply)
+            }
+        }
     }
 }

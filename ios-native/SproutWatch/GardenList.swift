@@ -4,23 +4,30 @@ import SwiftUI
 /// влажности цвета его тени. Нажатие — растение и кнопка «Полить».
 struct GardenList: View {
     private let band = Wristband.shared
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationTitle("Кого полить")
-                .navigationDestination(for: String.self) { id in
-                    PotPage(id: id)
-                }
+            TimelineView(.periodic(from: .now, by: 900)) { tick in
+                content(band.wrist?.projected(at: tick.date))
+            }
+            .navigationTitle("Кого полить")
+            .navigationDestination(for: String.self) { id in
+                PotPage(id: id)
+            }
+        }
+        .onChange(of: phase) { _, phase in
+            if phase == .active { band.refresh() }
         }
     }
 
     @ViewBuilder
-    private var content: some View {
-        if let wrist = band.wrist, !wrist.pots.isEmpty {
+    private func content(_ snapshot: Wrist?) -> some View {
+        if let wrist = snapshot, !wrist.pots.isEmpty {
             List {
                 if wrist.thirsty.isEmpty {
-                    Label("Все политы", systemImage: "checkmark.circle.fill")
+                    Label("Всё в порядке", systemImage: "checkmark.circle.fill")
                         .font(.headline)
                         .foregroundStyle(WristTone.done)
                         .listRowBackground(Color.clear)
@@ -31,17 +38,20 @@ struct GardenList: View {
                     }
                 }
             }
-            .animation(.smooth, value: wrist.pots.map(\.id))
+            .animation(reduceMotion ? nil : .smooth, value: wrist.pots.map(\.id))
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "leaf.fill")
                     .font(.title2)
                     .foregroundStyle(WristTone.done)
-                Text(band.wrist == nil ? "Откройте Sprout — и сад появится здесь."
-                     : "В саду пока пусто.")
+                Text(snapshot == nil ? Lang.text("Откройте Sprout — и сад появится здесь.")
+                     : Lang.text("В саду пока пусто."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                if snapshot == nil {
+                    Button("Повторить") { band.refresh() }
+                }
             }
             .padding()
         }
@@ -61,6 +71,9 @@ private struct PotRow: View {
                     .contentTransition(.numericText(value: Double(pot.percent)))
             }
             .frame(width: 38, height: 38)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Lang.format("Влажность %@",
+                MoistureStatus.percent(pot.moisture, estimated: pot.estimated)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(pot.name)
                     .font(.headline)
@@ -84,17 +97,32 @@ private struct PotPage: View {
 
     private let band = Wristband.shared
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
     @State private var poured = 0
 
+    /// Земля ещё влажная — переспросить, как на телефоне.
+    @State private var asking = false
+
     var body: some View {
-        if let pot = band.wrist?.pots.first(where: { $0.id == id }) {
+        TimelineView(.periodic(from: .now, by: 900)) { tick in
+            content(band.wrist?.projected(at: tick.date).pots.first { $0.id == id })
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ current: Wrist.Pot?) -> some View {
+        if let pot = current {
             ScrollView {
                 VStack(spacing: 8) {
                     Dial(moisture: pot.moisture, width: 9) {
                         VStack(spacing: 0) {
-                            Text(Lang.format("%lld%%", pot.percent))
+                            Text(MoistureStatus.percent(
+                                pot.moisture, estimated: pot.estimated))
                                 .font(.system(size: 26, weight: .bold,
                                               design: .rounded))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
                                 .monospacedDigit()
                                 .contentTransition(.numericText(
                                     value: Double(pot.percent)))
@@ -104,7 +132,10 @@ private struct PotPage: View {
                         }
                     }
                     .frame(width: 112, height: 112)
-                    .animation(.spring(duration: 0.9, bounce: 0.3),
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Lang.format("Влажность %@",
+                        MoistureStatus.percent(pot.moisture, estimated: pot.estimated)))
+                    .animation(reduceMotion ? nil : .spring(duration: 0.9, bounce: 0.3),
                                value: pot.moisture)
                     Text(pot.room)
                         .font(.caption2)
@@ -114,14 +145,17 @@ private struct PotPage: View {
                         .multilineTextAlignment(.center)
                         .contentTransition(.opacity)
                     Button {
-                        band.water(pot.id)
-                        poured += 1
+                        if pot.wet {
+                            asking = true
+                        } else if band.water(pot.id) {
+                            poured += 1
+                        }
                     } label: {
                         Label("Полить", systemImage: "drop.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(WristTone.water)
+                    .buttonStyle(.glassProminent)
+                    .tint(WristTone.fill)
                     .disabled(pot.moisture >= 0.99)
                     .handGestureShortcut(.primaryAction)
                     .padding(.top, 4)
@@ -129,10 +163,20 @@ private struct PotPage: View {
             }
             .navigationTitle(pot.name)
             .sensoryFeedback(.success, trigger: poured)
+            .confirmationDialog(
+                Text(Lang.format("Земля ещё влажная (%@)", MoistureStatus.percent(
+                    pot.moisture, estimated: pot.estimated))),
+                isPresented: $asking, titleVisibility: .visible) {
+                Button("Всё равно полить") {
+                    if band.water(pot.id, anyway: true) { poured += 1 }
+                }
+                Button("Отмена", role: .cancel) {}
+            } message: {
+                Text("Лишний полив вреден корням")
+            }
         } else {
-            Image(systemName: "leaf")
-                .font(.title2)
-                .foregroundStyle(.secondary)
+            // Растение удалили на телефоне, пока карточка была открыта.
+            Color.clear.onAppear { dismiss() }
         }
     }
 }
@@ -150,7 +194,7 @@ private struct Dial<Label: View>: View {
     }
 
     var body: some View {
-        let tint = WristTone.of(Wrist.Level(moisture: moisture))
+        let tint = WristTone.of(MoistureStatus(moisture: moisture))
         ZStack {
             Circle()
                 .stroke(tint.opacity(0.22), lineWidth: width)
@@ -165,15 +209,28 @@ private struct Dial<Label: View>: View {
     }
 }
 
+/// Часы всегда тёмные — берём тёмную половину таблицы приложения
+/// (`Legible`), где проверяется контраст.
 enum WristTone {
-    static let water = Color(red: 0.25, green: 0.62, blue: 1)
-    static let done = Color(red: 0.42, green: 0.86, blue: 0.5)
+    static let water = inked(Legible.wet.dark)
+    static let done = inked(Legible.ok.dark)
 
-    static func of(_ level: Wrist.Level) -> Color {
-        switch level {
-        case .calm: water
-        case .warn: .orange
-        case .alarm: .red
+    /// Заливка кнопки «Полить» под белую надпись.
+    static let fill = inked(Legible.accentFill.dark)
+
+    /// Статус — из общего движка (`MoistureStatus`), цвета — тёмная
+    /// половина таблицы `Legible`.
+    static func of(_ status: MoistureStatus) -> Color {
+        switch status.tone {
+        case .warn: inked(Legible.soon.dark)
+        case .alarm: inked(Legible.urgent.dark)
+        case .water, .green, .secondary: water
         }
     }
+}
+
+/// Цвет из таблицы модели.
+func inked(_ paint: Paint) -> Color {
+    Color(red: paint.red / 255, green: paint.green / 255,
+          blue: paint.blue / 255, opacity: paint.alpha)
 }

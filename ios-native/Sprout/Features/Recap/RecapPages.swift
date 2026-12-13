@@ -22,15 +22,18 @@ struct RecapPage: View {
             decoration
             // Влезает целиком на любом телефоне и при крупном тексте.
             RecapFit { content }
+                .frame(maxWidth: Metrics.readingWidth)
                 .padding(.top, top)
                 .padding(.bottom, bottom)
                 .padding(.horizontal, 28)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(.white)
         .task {
             // Кадр на то, чтобы слайд встал: иначе SwiftUI склеил бы
             // появление с первым кадром, и проявления не было бы видно.
             try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled else { return }
             shown = true
             withAnimation(.easeOut(duration: 1.8).delay(0.5)) { grow = 1 }
             if slide == .outro { poster = RecapPoster.image(recap) }
@@ -173,7 +176,7 @@ struct RecapPage: View {
                 .overlay(alignment: .top) {
                     Text(verbatim: star.count.formatted())
                         .font(RecapTheme.huge(28))
-                        .foregroundStyle(.black.opacity(0.7))
+                        .foregroundStyle(.black)
                         .padding(.top, 10)
                         .opacity(grow)
                 }
@@ -229,7 +232,7 @@ struct RecapPage: View {
         if let share = recap.onTime {
             let percent = Int((share * 100).rounded())
             VStack(alignment: .leading, spacing: 14) {
-                caption(Lang.text("Вовремя"))
+                caption(Lang.text("В срок"))
                 ZStack {
                     Circle()
                         .stroke(.white.opacity(0.2), lineWidth: 18)
@@ -320,6 +323,7 @@ struct RecapPage: View {
                             .padding(.horizontal, 6)
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(Palette.accentFill)
                     .controlSize(.large)
                 }
                 Button(action: again) {

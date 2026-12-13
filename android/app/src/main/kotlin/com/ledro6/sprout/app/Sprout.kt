@@ -41,6 +41,9 @@ import java.util.Locale
  */
 class Sprout(prefs: Prefs, shelf: Shelf, clock: () -> Long = System::currentTimeMillis) {
     val settings = Settings(prefs)
+
+    init { settle() }
+
     val garden = Garden(shelf, clock)
     val friends = Friends(prefs)
     val recents = Recents(prefs)
@@ -59,9 +62,6 @@ class Sprout(prefs: Prefs, shelf: Shelf, clock: () -> Long = System::currentTime
                 Shots.open(app)
                 Sprout(AndroidPrefs(app), FileShelf(app)).also {
                     made = it
-                    // Процесс мог подняться ради виджета, плитки или «Полил» —
-                    // сроки и там с поправкой на время года, как в приложении.
-                    it.settle()
                     Feel.open(app, it.settings)
                     Lock.attach(it.settings)
                     // Записали сад — виджету пора перерисоваться.
@@ -104,7 +104,7 @@ sealed class Slip {
 }
 
 /**
- * Корзина отмены: пять секунд после удаления или полива можно всё вернуть.
+ * Корзина отмены: восемь секунд после удаления или полива можно всё вернуть.
  * Новое действие закрывает прежнее — отмена одна, как у Snackbar.
  */
 class Bin(private val garden: Garden) {
@@ -117,6 +117,8 @@ class Bin(private val garden: Garden) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var run: Job? = null
+
+    var confirmRemoval: Pair<String, Rect?>? by mutableStateOf(null)
 
     fun toss(id: String, from: Rect?) {
         commit()

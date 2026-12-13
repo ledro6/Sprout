@@ -388,6 +388,15 @@ class StatsTest {
         check(Plant.wateringLabel(2), "Next watering: in 2 days", "английский: срок")
         check(Species.periodLabel(1.0), "Every 1 day", "английский: барабан")
         check(Term.WAVE.title, "Wave", "английский: словарик")
+        if (!java.lang.Boolean.getBoolean("sprout.testArchivedLocales")) {
+            for (tag in listOf("pl", "ar", "ja", "fr", "xx")) {
+                speak(tag)
+                check(Lang.text("Полить"), "Water", "$tag: запасной английский")
+            }
+            speak("ru")
+            check(Lang.text("Полить"), "Полить", "русский — ключ как есть")
+            return@checks
+        }
         speak("pl")
         check(Lang.format("%lld растений", 2), "2 rośliny", "польский: few")
         check(Lang.format("%lld растений", 5), "5 roślin", "польский: many")

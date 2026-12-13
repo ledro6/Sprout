@@ -60,8 +60,10 @@ fun NewRoom(go: Go, bottom: Dp, made: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val bare = garden.rooms.isEmpty()
-    val ideas = listOf("Гостиная", "Спальня", "Кухня", "Балкон", "Кабинет", "Детская", "Ванная", "Прихожая")
-        .map { Lang.text(it) }
+    val ideas = listOf(
+        Lang.text("Гостиная"), Lang.text("Спальня"), Lang.text("Кухня"), Lang.text("Балкон"),
+        Lang.text("Кабинет"), Lang.text("Детская"), Lang.text("Ванная"), Lang.text("Прихожая"),
+    )
         .filter { idea -> garden.rooms.none { it.name.equals(idea, ignoreCase = true) } }
 
     fun create(name: String) {

@@ -15,6 +15,7 @@ import java.util.Locale
 /** Связь модели с телефоном: откуда брать переводы и как писать даты. */
 object Platform {
     private const val LANGUAGE = "language"
+    val languages = listOf("en", "ru")
 
     /** Зовётся при запуске и при смене языка или формата времени. */
     fun speak(context: Context) {
@@ -37,10 +38,12 @@ object Platform {
 
     /** Выбранный язык; пусто — как в телефоне. */
     fun chosen(context: Context): String? {
-        if (Build.VERSION.SDK_INT >= 33) {
-            return AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { null }
+        val selected = if (Build.VERSION.SDK_INT >= 33) {
+            AppCompatDelegate.getApplicationLocales().get(0)?.language
+        } else {
+            context.getSharedPreferences("sprout", Context.MODE_PRIVATE).getString(LANGUAGE, null)
         }
-        return context.getSharedPreferences("sprout", Context.MODE_PRIVATE).getString(LANGUAGE, null)?.ifEmpty { null }
+        return selected?.takeIf { it in languages }
     }
 
     fun choose(context: Context, tag: String?) {

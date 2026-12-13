@@ -16,6 +16,13 @@ struct WeatherLine: View {
                     .font(Typography.settingNote)
                     .foregroundStyle(Palette.warn)
                     .fixedSize(horizontal: false, vertical: true)
+                if trouble == .service {
+                    Button("Повторить") {
+                        Task { await weatherman.refresh(force: true) }
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(weatherman.busy)
+                }
             } else if let climate = settings.climate, climate.fresh() {
                 Label {
                     Text(Lang.format("%1$@ за окном. %2$@", climate.degrees,
@@ -27,13 +34,13 @@ struct WeatherLine: View {
                         .symbolRenderingMode(.multicolor)
                 }
                 .font(Typography.settingNote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             } else if weatherman.busy {
                 HStack(spacing: 8) {
                     ProgressView()
                     Text("Узнаю погоду…")
                         .font(Typography.settingNote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                 }
             }
             if let mark = weatherman.mark, let legal = weatherman.legal {
@@ -59,7 +66,7 @@ struct WeatherLine: View {
         case .place:
             Lang.text("Нет доступа к месту — разрешите его в Настройках → Sprout → Геопозиция. Хватит примерного.")
         case .service:
-            Lang.text("Погода не пришла. Если приложение собрано из Xcode, добавьте ему возможность WeatherKit и включите службу WeatherKit у App ID.")
+            Lang.text("Не удалось обновить погоду. Проверьте подключение к интернету и попробуйте ещё раз.")
         }
     }
 }

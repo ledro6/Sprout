@@ -1,12 +1,24 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Полка растений: плиткой в две колонки или списком. Без общего стеклянного
+/// Полка растений: адаптивной плиткой или списком. Без общего стеклянного
 /// контейнера: он склеивает содержимое в один слой, и карточке нечем
 /// разворачиваться в экран растения.
 struct Shelf<Content: View>: View {
     let look: Settings.Look
     let content: Content
+
+    @Environment(\.dynamicTypeSize) private var type
+
+    /// Сетка меряет само окно, включая его промежуточную ширину при
+    /// разворачивании. Увеличение шрифта оставляет больше места подписи.
+    private var column: GridItem {
+        if type.isAccessibilitySize {
+            return GridItem(.flexible())
+        }
+        let minimum: CGFloat = type >= .xxLarge ? 200 : 146
+        return GridItem(.adaptive(minimum: minimum), spacing: Metrics.gutterH)
+    }
 
     init(_ look: Settings.Look, @ViewBuilder content: () -> Content) {
         self.look = look
@@ -17,18 +29,17 @@ struct Shelf<Content: View>: View {
         switch look {
         case .grid:
             LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: Metrics.gutterH),
-                    GridItem(.flexible(), spacing: Metrics.gutterH),
-                ],
+                columns: [column],
                 spacing: Metrics.gutterV
             ) {
                 content
             }
+            .frame(maxWidth: type.isAccessibilitySize ? 440 : .infinity)
         case .list:
             LazyVStack(spacing: Metrics.listGap) {
                 content
             }
+            .frame(maxWidth: Metrics.readingWidth)
         }
     }
 }
@@ -43,8 +54,18 @@ struct PlantRow: View {
     /// Капля «Полить»; у предпросмотров меню и перетаскивания её нет.
     var drop = false
 
+    /// Крупный шрифт: строка растёт в высоту, а не режет текст — фото, текст
+    /// и процент встают друг под другом.
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(Garden.self) private var garden
+
+    private var stacked: Bool { type >= .xxLarge }
+
     var body: some View {
-        HStack(spacing: 12) {
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             PlantPhoto(plant: plant)
                 .frame(width: Metrics.rowPhoto, height: Metrics.rowPhoto)
                 // Снизу, а не в углу: у маленькой картинки угла не хватает.
@@ -56,26 +77,44 @@ struct PlantRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plant.name)
                     .font(Typography.cardTitle)
-                    .lineLimit(1)
+                    .lineLimit(stacked ? nil : 2)
                     .truncationMode(.tail)
                     .contentTransition(.numericText())
-                Text(plant.wateringLabel)
+                // Статус — значком и словом: цвет один не различить.
+                StatusLabel(status: plant.status)
                     .font(Typography.cardCaption)
-                    .lineLimit(1)
+                    .lineLimit(stacked ? nil : 1)
+                    .minimumScaleFactor(0.8)
+                // Откуда влажность: датчик, расчёт или «ещё влажная».
+                Text(SoilNote.reason(for: plant, log: garden.log))
+                    .font(Typography.cardCaption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(stacked ? nil : 2)
                     .minimumScaleFactor(0.7)
-                    .contentTransition(.numericText())
-                    .animation(Motion.number, value: plant.daysUntilWatering)
+                // Сухому «полить сегодня» уже сказал статус.
+                if plant.status != .urgent {
+                    Text(plant.wateringLabel)
+                        .font(Typography.cardCaption)
+                        .lineLimit(stacked ? nil : 2)
+                        .minimumScaleFactor(0.7)
+                        .contentTransition(.numericText())
+                        .animation(Motion.number, value: plant.daysUntilWatering)
+                }
+                RecentPour(plant: plant)
             }
             .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(Sharpen())
 
-            Text(plant.moistureLabel)
-                .font(Typography.cardTitle)
-                .foregroundStyle(Palette.ink)
-                .contentTransition(.numericText())
-                .animation(Motion.number, value: plant.moistureLabel)
-                .modifier(Sharpen())
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
+                Text(plant.moistureLabel)
+                    .font(Typography.cardTitle)
+                    .foregroundStyle(Palette.ink)
+                    .contentTransition(.numericText())
+                    .animation(Motion.number, value: plant.moistureLabel)
+                SourceBadge(estimated: plant.estimated)
+            }
+            .modifier(Sharpen())
 
             if drop, !editing {
                 WaterDrop(plant: plant)
@@ -86,14 +125,14 @@ struct PlantRow: View {
                 // Ручка — знак, а не хватка: тащить можно за всю строку.
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: Metrics.gripGlyph, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .transition(.opacity.combined(with: .scale))
                     .accessibilityHidden(true)
             }
         }
         .padding([.leading, .vertical], Metrics.rowPadding)
         .padding(.trailing, Metrics.rowTrail)
-        .sproutPlate(in: shape)
+        .sproutSolidPlate(in: shape)
         .modifier(PlantGlow(plant: plant, shape: shape))
     }
 

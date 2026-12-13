@@ -165,10 +165,8 @@ struct RecapFit<Content: View>: View {
                 .frame(width: geometry.size.width, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height }
                     action: { natural = $0 }
-                .scaleEffect(natural > room ? room / natural : 1,
-                             anchor: .leading)
-                .frame(width: geometry.size.width, height: room,
-                       alignment: .leading)
+                .scaleEffect(natural > room ? room / natural : 1)
+                .frame(width: geometry.size.width, height: room)
         }
     }
 }

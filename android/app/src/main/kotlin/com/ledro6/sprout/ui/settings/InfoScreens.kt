@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.ledro6.sprout.BuildConfig
@@ -74,17 +75,10 @@ fun AboutScreen(go: Go) {
         Pair(Lang.text("Система"), Lang.format("Android %@ и новее", "8"))
         Pair("Android", Build.VERSION.RELEASE)
         SproutDivider()
-        Paragraph(
-            Lang.text(
-                "Час сада проходит здесь за секунду настоящего времени: иначе за один сеанс проценты " +
-                    "влажности не сдвинулись бы ни на один. По этим же часам считаются и напоминания.",
-            ),
-            Lang.text("Время идёт быстрее"),
-        )
         TextButton(onClick = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/ledro6/Sprout".toUri())) }
+            runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:jirusko@yandex.ru".toUri())) }
         }) {
-            Text(Lang.text("Исходный код на GitHub"))
+            Text(stringResource(R.string.support_email))
             Icon(painterResource(R.drawable.ic_arrow_outward), null, Modifier.padding(start = 6.dp).size(16.dp))
         }
     }
@@ -100,19 +94,10 @@ private fun Pair(name: String, value: String) {
 
 @Composable
 fun PrivacyScreen(go: Go) {
+    val context = LocalContext.current
     Page(Lang.text("Политика конфиденциальности"), go) {
-        Paragraph(Lang.text("Sprout не собирает о вас никаких сведений и никуда их не передаёт."))
-        Paragraph(
-            Lang.text(
-                "Клички растений, виды, влажность, даты — всё, что вы вводите, — лежит в файле внутри " +
-                    "приложения, на самом телефоне. Там же настройки. Ничего из этого не покидает устройство.",
-            ),
-            Lang.text("Что хранится"),
-        )
-        Paragraph(
-            Lang.text("Приложение не выходит в интернет. У него нет ни учётной записи, ни сервера, ни аналитики, ни рекламы."),
-            Lang.text("Сеть"),
-        )
+        Paragraph(stringResource(R.string.privacy_garden), Lang.text("Что хранится"))
+        Paragraph(stringResource(R.string.privacy_sharing))
         Paragraph(
             Lang.text(
                 "Наклон телефона чуть двигает узор на фоне. Показания используются только для этого, " +
@@ -120,12 +105,16 @@ fun PrivacyScreen(go: Go) {
             ),
             Lang.text("Датчик движения"),
         )
-        Paragraph(
-            Lang.text(
-                "Снимки растений распознаются на самом телефоне — фото никуда не отправляются.",
-            ),
-            Lang.text("Камера и фото"),
-        )
+        Paragraph(stringResource(R.string.privacy_photos), Lang.text("Камера и фото"))
+        Paragraph(stringResource(R.string.ar_provider_notice))
+        TextButton(onClick = {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, "https://policies.google.com/privacy".toUri()))
+            }
+        }) {
+            Text(stringResource(R.string.google_privacy_policy))
+            Icon(painterResource(R.drawable.ic_arrow_outward), null, Modifier.padding(start = 6.dp).size(16.dp))
+        }
         Paragraph(
             Lang.text(
                 "Напоминания о поливе создаёт сам телефон по срокам, посчитанным на нём же. " +
@@ -140,10 +129,8 @@ fun PrivacyScreen(go: Go) {
             ),
             Lang.text("Резервная копия"),
         )
-        Paragraph(
-            Lang.text("Удалите приложение — вместе с ним исчезнет и всё, что оно помнило."),
-            Lang.text("Удаление"),
-        )
+        Paragraph(stringResource(R.string.privacy_deletion), Lang.text("Удаление"))
+        Paragraph(stringResource(R.string.privacy_contact))
     }
 }
 

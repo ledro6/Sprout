@@ -79,7 +79,15 @@ final class Dachnik: NSObject {
     func look() {
         let now = Self.access(of: ensure())
         if access != now { access = now }
+        // Геопозицию запретили или оставили примерной — приезд не заметить:
+        // «только на даче» выключается само, напоминания идут как обычно.
+        if only, now == .denied || now == .approximate {
+            only = Dacha.onlyThere(only, located: false)
+        }
     }
+
+    /// Без геопозиции «только на даче» не включить, см. `look`.
+    var located: Bool { access == .fine }
 
     /// «Отметить дачу здесь»: разрешение, если его ещё не спрашивали, потом
     /// одно место — с той точностью, какую даст телефон.
@@ -106,6 +114,10 @@ final class Dachnik: NSObject {
     }
 
     func forget() {
+        only = false
+        asking = false
+        locating = false
+        manager?.stopUpdatingLocation()
         spot = nil
         rain = nil
         missed = false
@@ -198,7 +210,7 @@ final class Dachnik: NSObject {
     /// дня. WeatherKit не отвечает — молчим.
     func refresh(force: Bool = false) async {
         let garden = Garden.shared
-        guard Settings.shared.weather, let spot, !raining,
+        guard Weatherman.available, Settings.shared.weather, let spot, !raining,
               !Dacha.open(garden.rooms).isEmpty
         else { return }
         let now = Date()
@@ -220,20 +232,22 @@ final class Dachnik: NSObject {
         let forecast: Forecast<HourWeather>
         do {
             forecast = try await WeatherService.shared.weather(
-                for: place, including: .hourly(startDate: from, endDate: end))
+                for: Weatherman.weatherLocation(place), including: .hourly(startDate: from, endDate: end))
         } catch {
             tried = now
             return
         }
         // Пока ждали погоду, место могли забыть или отметить заново.
-        guard self.spot == spot else { return }
+        guard self.spot == spot, Settings.shared.weather, !Task.isCancelled else { return }
         let hours = forecast.forecast.map { hour in
             // Снег горшков не польёт — в счёт только жидкое.
             Dacha.Hour(start: hour.date,
                        millimeters: hour.precipitation == .snow ? 0
                            : hour.precipitationAmount
                                .converted(to: .millimeters).value,
-                       chance: hour.precipitationChance)
+                       chance: hour.precipitationChance,
+                       temperature: hour.temperature
+                           .converted(to: .celsius).value)
         }
         var next = rain ?? Dacha.Rainfall(counted: from, checked: now)
         let fell = Dacha.fallen(hours, from: from, to: now)
@@ -245,6 +259,7 @@ final class Dachnik: NSObject {
         }
         if let until = fell.until { next.counted = until }
         next.promised = Dacha.promised(hours, now: now, calendar: calendar)
+        next.frost = Dacha.frosted(hours, now: now)
         next.checked = now
         rain = next
         put(next, Key.rain)

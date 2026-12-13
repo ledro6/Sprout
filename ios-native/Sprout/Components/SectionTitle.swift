@@ -13,6 +13,7 @@ struct SectionTitle: View {
         Text(text)
             .font(.largeTitle.bold())
             .foregroundStyle(Palette.ink)
+            .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Metrics.contentMargin)
             .padding(.top, 4)

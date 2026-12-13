@@ -4,6 +4,7 @@ import SwiftUI
 /// система ставит поле по-старому, сверху, а не внизу у панели.
 struct SearchView: View {
     @Environment(Garden.self) private var garden
+    @Environment(\.verticalSizeClass) private var heightClass
 
     @State private var query = ""
 
@@ -38,17 +39,27 @@ struct SearchView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    SproutHead("Поиск", walk: .search)
+                    SproutHead("Поиск")
                     Group {
                         if asked.isEmpty {
                             history
-                        } else if results.isEmpty && kinds.isEmpty {
-                            nothing
+                                .frame(maxWidth: Metrics.readingWidth)
                         } else {
-                            if !results.isEmpty { grid }
-                            if !kinds.isEmpty { catalog }
+                            let plants = results
+                            let matches = kinds
+                            if plants.isEmpty && matches.isEmpty {
+                                nothing
+                                    .frame(maxWidth: Metrics.readingWidth)
+                            } else {
+                                if !plants.isEmpty { grid(plants) }
+                                if !matches.isEmpty {
+                                    catalog(matches, first: plants.isEmpty)
+                                        .frame(maxWidth: Metrics.readingWidth)
+                                }
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity)
                     .hintSpot(.searchBoard)
                 }
             }
@@ -84,7 +95,7 @@ struct SearchView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Готово") { specimen = nil }
+                        Button("Закрыть", role: .close) { specimen = nil }
                     }
                 }
             }
@@ -129,7 +140,7 @@ struct SearchView: View {
                 .sproutRide()
                 .hintSpot(.searchRecents)
 
-                Button("Очистить") {
+                Button("Очистить", role: .destructive) {
                     withAnimation(Motion.pill) { recents.clear() }
                 }
                 .buttonStyle(.glass)
@@ -141,14 +152,14 @@ struct SearchView: View {
         }
     }
 
-    /// Есть языковая модель — под пустым поиском «Спросить сад»: набранное,
-    /// может, и не кличка, а вопрос.
+    /// Под пустым поиском — «Спросить сад» с набранным: может, это и не
+    /// кличка, а вопрос. Телефон без Apple Intelligence вовсе —
+    /// кнопки нет (`Muse.offered`); выключена или грузится — лист объяснит.
     private var nothing: some View {
         VStack(spacing: 18) {
-            hint(Lang.format("По запросу «%@» в квартире ничего не растёт.",
-                             asked),
+            hint(Lang.format("По запросу «%@» ничего не найдено", asked),
                  icon: "leaf")
-            if Muse.ready {
+            if Muse.shown(.ask) {
                 Button { asking = true } label: {
                     Label("Спросить сад",
                           systemImage: "bubble.left.and.text.bubble.right")
@@ -166,16 +177,16 @@ struct SearchView: View {
                 .foregroundStyle(.tertiary)
             Text(text)
                 .font(Typography.settingNote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 48)
-        .padding(.top, 140)
+        .padding(.top, heightClass == .compact ? 24 : 140)
     }
 
-    private var grid: some View {
+    private func grid(_ results: [Plant]) -> some View {
         Shelf(Settings.shared.look) {
             ForEach(results) { plant in
                 PlantTile(plant: plant, look: Settings.shared.look,
@@ -188,9 +199,9 @@ struct SearchView: View {
         .padding(.bottom, 28)
     }
 
-    /// Виды из каталога: в квартире такого может и не быть, а посадить —
+    /// Виды из каталога: в саду такого может и не быть, а посадить —
     /// можно.
-    private var catalog: some View {
+    private func catalog(_ kinds: [Specimen], first: Bool) -> some View {
         SproutGroup("Каталог видов") {
             ForEach(Array(kinds.enumerated()), id: \.element.id) { item in
                 if item.offset > 0 { SproutDivider() }
@@ -205,7 +216,7 @@ struct SearchView: View {
         }
         .sproutRide()
         .padding(.horizontal, Metrics.contentMargin)
-        .padding(.top, results.isEmpty ? 14 : 0)
+        .padding(.top, first ? 14 : 0)
         .padding(.bottom, 28)
     }
 

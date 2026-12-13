@@ -49,4 +49,5 @@ MODEL=$(grep -v '^#' tool/model-files.txt)
 # своя, временная: иначе прогон подложил бы файл в настоящую и следующий
 # прогон читал бы его вместо макетных данных.
 mkdir -p "$OUT/home/Documents"
-HOME="$OUT/home" "$OUT/check"
+python3 tool/make_strings.py test-catalog > "$OUT/all.xcstrings"
+HOME="$OUT/home" "$OUT/check" "$OUT/all.xcstrings"

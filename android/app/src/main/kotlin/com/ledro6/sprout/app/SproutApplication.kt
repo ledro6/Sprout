@@ -42,8 +42,8 @@ open class SproutApplication : Application() {
     /** Вернулись: сад мог полить виджет или кнопка в уведомлении; ждать напоминаний незачем. */
     private fun back() {
         val sprout = Sprout.get(this)
-        sprout.garden.reload()
         sprout.settle()
+        sprout.garden.reload()
         Notifier.clear(this)
     }
 
@@ -51,6 +51,7 @@ open class SproutApplication : Application() {
     private fun away() {
         val sprout = Sprout.get(this)
         Lock.close()
+        sprout.garden.advance()
         sprout.garden.save()
         sprout.bin.commit()
         if (sprout.settings.reminders) Notifier.schedule(this, sprout.garden.rooms, sprout.settings.threshold)

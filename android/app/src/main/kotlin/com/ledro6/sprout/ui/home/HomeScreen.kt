@@ -134,7 +134,7 @@ fun HomeScreen(go: Go, outer: PaddingValues) {
                 Feel.water()
             }
         },
-        toss = { id -> sprout.bin.toss(id, Cards.rects[id]) },
+        toss = { id -> sprout.bin.confirmRemoval = id to Cards.rects[id] },
     )
 
     Box(Modifier.fillMaxSize()) {

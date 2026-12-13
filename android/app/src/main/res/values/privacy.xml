@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_garden">Sprout stores your garden, photos, notes, watering history, profile and settings on this device. No Sprout account is required. Sprout does not run an advertising or analytics service. The system handles biometric unlock.</string>
+    <string name="privacy_sharing">When you share a care plan or challenge, the app you choose receives that content. Check it before sending. Notifications and widgets may show plant names outside Sprout.</string>
+    <string name="privacy_photos">The camera is used for photos and augmented reality. You can also select a photo. ML Kit recognises plants on your device. You can enter a plant manually without granting camera access.</string>
+    <string name="ar_provider_notice">This application runs on Google Play Services for AR (ARCore), which is provided by Google LLC and governed by the Google Privacy Policy.</string>
+    <string name="google_privacy_policy">Google Privacy Policy</string>
+    <string name="privacy_deletion">To erase local data, open Android settings, select Apps → Sprout → Storage and clear app data. Manage device backups, original photos and copies you shared separately.</string>
+    <string name="support_email">jirusko@yandex.ru</string>
+    <string name="privacy_contact">Privacy questions and support: jirusko@yandex.ru. If you email us, we use your address and message to respond. Please avoid sending personal photos or other sensitive information.</string>
+</resources>

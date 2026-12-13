@@ -11,7 +11,9 @@ import kotlin.math.min
 
 /** Где лежит сад и снимки. На телефоне — файлы приложения, в прогоне — память. */
 interface Shelf {
+    /** null означает первый запуск. Ошибка чтения оставляет файл под защитой. */
     fun read(): GardenState?
+    fun initial(now: Long) = GardenState(Seed.OWNER, emptyList(), now)
 
     /** Отвечает, записалось ли; не записалось — сад в памяти цел. */
     fun write(state: GardenState): Boolean
@@ -54,11 +56,18 @@ class Garden(
     /** После записи — виджету пора перерисоваться. */
     var saved: (() -> Unit)? = null
 
+    var unreadable by mutableStateOf(false)
+        private set
+    var writeFailed by mutableStateOf(false)
+        private set
+    private val pendingDrops = mutableSetOf<String>()
+
     init {
-        // Битый файл — тоже «нет файла»: лучше макетный сад, чем не запуститься.
-        val state = runCatching { shelf.read() }.getOrNull() ?: Seed.state(clock())
-        take(state)
-        lastTick = clock()
+        try {
+            take(shelf.read() ?: shelf.initial(clock()))
+        } catch (_: Exception) {
+            unreadable = true
+        }
     }
 
     private fun take(state: GardenState) {
@@ -67,15 +76,20 @@ class Garden(
         log = state.log
         since = state.since
         written = state.stamp
+        lastTick = state.savedAt
+        advance()
     }
 
     /** Файл поменяли без нас — берём его. */
     fun reload() {
-        val state = runCatching { shelf.read() }.getOrNull() ?: return
-        if (state.stamp == written) return
-        take(state)
-        lastTick = clock()
-        roster += 1
+        val state = runCatching { shelf.read() }.getOrNull()
+        if (state != null && (unreadable || state.stamp != written)) {
+            take(state)
+            unreadable = false
+            roster += 1
+        } else {
+            advance()
+        }
     }
 
     // Время
@@ -152,7 +166,7 @@ class Garden(
 
     /** Имя хозяина и день начала остаются: стирают сад, а не себя. */
     fun erase() {
-        for (shot in plants.mapNotNull { it.shot }) shelf.drop(shot)
+        pendingDrops.addAll(plants.mapNotNull { it.shot })
         rooms = emptyList()
         log = emptyList()
         roster += 1
@@ -308,7 +322,8 @@ class Garden(
 
     /** Снимок убранного насовсем растения. */
     fun dropShot(shot: String?) {
-        if (shot != null && plants.none { it.shot == shot }) shelf.drop(shot)
+        if (shot == null || plants.any { it.shot == shot }) return
+        if (writeFailed || unreadable) pendingDrops.add(shot) else shelf.drop(shot)
     }
 
     // Комнаты
@@ -353,16 +368,27 @@ class Garden(
         val gone = rooms[index]
         rooms = rooms.filterIndexed { i, _ -> i != index }
         roster += 1
+        pendingDrops.addAll(gone.plants.mapNotNull { it.shot })
         save()
-        for (shot in gone.plants.mapNotNull { it.shot }) shelf.drop(shot)
     }
 
     /** В конец новой комнаты: новосёла видно сразу. */
     fun relocate(id: String, room: String) {
         val target = room.trim()
         if (target.isEmpty() || roomName(id) == target) return
-        val gone = remove(id) ?: return
-        add(gone.plant, target)
+        val moved = plant(id) ?: return
+        val destination = rooms.firstOrNull { it.name.equals(target, ignoreCase = true) }
+        if (destination?.name == roomName(id)) return
+        rooms = rooms.map { old ->
+            when {
+                old === destination -> old.copy(plants = old.plants + moved)
+                moved in old.plants -> old.copy(plants = old.plants.filterNot { it.id == id })
+                else -> old
+            }
+        }
+        if (destination == null) rooms = rooms + Room(target, listOf(moved))
+        roster += 1
+        save()
     }
 
     private fun change(id: String, edit: (Plant) -> Plant) {
@@ -384,15 +410,20 @@ class Garden(
 
     /** На действиях хозяина и при уходе в фон, но не на каждом такте часов. */
     fun save() {
+        if (unreadable) return
         val snapshot = state.copy(stamp = UUID.randomUUID().toString())
-        if (runCatching { shelf.write(snapshot) }.getOrDefault(false)) {
-            written = snapshot.stamp
-            saved?.invoke()
+        writeFailed = !runCatching { shelf.write(snapshot) }.getOrDefault(false)
+        if (writeFailed) return
+        written = snapshot.stamp
+        pendingDrops.forEach { shot ->
+            if (plants.none { it.shot == shot }) shelf.drop(shot)
         }
+        pendingDrops.clear()
+        saved?.invoke()
     }
 
     companion object {
-        /** Во сколько раз время сада быстрее настоящего: сутки за восемь часов. */
-        const val SPEED = 3.0
+        /** Срок полива, напоминания и уход считают реальные сутки. */
+        const val SPEED = 1.0
     }
 }

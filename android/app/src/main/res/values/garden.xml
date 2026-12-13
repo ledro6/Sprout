@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="confirm_remove_plant">Remove “%1$s” from your garden?</string>
+    <string name="garden_read_error">Unable to open the saved garden. Sprout has kept your file. Try again or contact support at jirusko@yandex.ru.</string>
+    <string name="garden_write_error">Changes are only in memory. Free some space and try again before closing Sprout.</string>
+</resources>

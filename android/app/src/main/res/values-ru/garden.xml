@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="confirm_remove_plant">Удалить растение «%1$s» из сада?</string>
+    <string name="garden_read_error">Не удалось открыть сад. Файл сохранён. Повторите попытку или напишите в поддержку на jirusko@yandex.ru.</string>
+    <string name="garden_write_error">Изменения пока только в памяти. Освободите место и повторите попытку перед закрытием Sprout.</string>
+</resources>

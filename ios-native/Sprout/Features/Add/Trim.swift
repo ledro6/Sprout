@@ -22,18 +22,29 @@ struct Trim: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                Spacer(minLength: 0)
-                window
-                Text("Потяните снимок или разведите пальцы. Двойное нажатие вернёт как было.")
-                    .font(Typography.settingNote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 40)
-                Spacer(minLength: 0)
+            GeometryReader { box in
+                let wide = box.size.width > box.size.height
+                let layout = wide
+                    ? AnyLayout(HStackLayout(spacing: 18))
+                    : AnyLayout(VStackLayout(spacing: 18))
+                let edge = wide
+                    ? min(box.size.width * 0.55, box.size.height)
+                    : min(box.size.width, box.size.height * 0.7)
+                layout {
+                    window.frame(width: edge, height: edge)
+                    ScrollView {
+                        Text("Потяните снимок или разведите пальцы. Двойное нажатие вернёт как было.")
+                            .font(Typography.settingNote)
+                            .foregroundStyle(Palette.secondaryText)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .defaultScrollAnchor(.center, for: .alignment)
+                }
+                .frame(width: box.size.width, height: box.size.height)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(Metrics.contentMargin)
             .background { SproutBackground() }
             .navigationTitle("Кадр")
             .navigationBarTitleDisplayMode(.inline)
@@ -41,10 +52,10 @@ struct Trim: View {
             .sproutSettledEdge()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Отмена") { dismiss() }
+                    Button("Отмена", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") { finish() }
+                    Button("Готово", role: .confirm) { finish() }
                         .fontWeight(.semibold)
                 }
             }
@@ -68,9 +79,15 @@ struct Trim: View {
                                         style: .continuous))
             .sproutPlate(in: RoundedRectangle(
                 cornerRadius: Metrics.cardRadius, style: .continuous))
-            .padding(.horizontal, Metrics.contentMargin)
             .onGeometryChange(for: Double.self) { Double($0.size.width) }
-                action: { side = max($0, 1) }
+                action: { width in
+                    guard width > 0 else { return }
+                    // При повороте сохраняем фрагмент исходного снимка.
+                    let ratio = width / side
+                    offset = CGSize(width: offset.width * ratio,
+                                    height: offset.height * ratio)
+                    side = width
+                }
             .gesture(pan)
             .simultaneousGesture(zoom)
             .onTapGesture(count: 2) {

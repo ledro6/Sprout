@@ -27,6 +27,63 @@ class GardenTest {
     }
 
     @Test
+    fun clockAfterRestart() = checks {
+        val hands = Hands()
+        val shelf = MemoryShelf()
+        val garden = garden(hands, shelf)
+        garden.water("pr")
+        hands.move(86_400.0)
+        val restored = garden(hands, shelf)
+        check(round2(restored.plant("pr")!!.moisture), "0.86", "за сутки вне приложения высохла одна седьмая")
+        restored.reload()
+        check(round2(restored.plant("pr")!!.moisture), "0.86", "перечитывание не удваивает пропущенное время")
+        check(Reminder.delay(plant(1.0, 7.0), 0.0) == 604_800.0, "неделя полива — семь настоящих суток")
+    }
+
+    @Test
+    fun preserveBrokenGardenAndRecover() = checks {
+        val memory = MemoryShelf()
+        val hands = Hands()
+        val original = garden(hands, memory)
+        original.renameOwner("Нина")
+        var unavailable = true
+        val shelf = object : Shelf by memory {
+            override fun read(): GardenState? {
+                if (unavailable) error("Файл недоступен")
+                return memory.read()
+            }
+        }
+        val reopened = Garden(shelf) { hands.now }
+        reopened.save()
+        check(reopened.unreadable && memory.writes == 1, "уход в фон не стирает недоступный сад")
+        unavailable = false
+        reopened.reload()
+        check(!reopened.unreadable && reopened.owner == "Нина", "повторное чтение вернуло сад")
+        reopened.renameOwner("Вера")
+        check(memory.read()?.owner == "Вера", "после восстановления запись снова разрешена")
+    }
+
+    @Test
+    fun relocateAndEraseAreAtomic() = checks {
+        val memory = MemoryShelf()
+        var writable = true
+        val shelf = object : Shelf by memory {
+            override fun write(state: GardenState) = writable && memory.write(state)
+        }
+        val garden = Garden(shelf)
+        garden.add(Plant.new("А", "Фикус", 8.0, shot = "a.jpg", id = "a"), "Дом")
+        val before = memory.writes
+        garden.relocate("a", "Офис")
+        check(memory.writes == before + 1, "переезд сохраняется за одну запись")
+        writable = false
+        garden.erase()
+        check(garden.writeFailed && memory.dropped.isEmpty(), "сбой записи оставил фото прежнего сада")
+        writable = true
+        garden.save()
+        check(!garden.writeFailed && memory.dropped == listOf("a.jpg"), "фото удалено после успешной записи")
+    }
+
+    @Test
     fun days() = checks {
         fun label(d: Int) = Plant.wateringLabel(d)
         check(label(0), "Следующий полив: сегодня", "0 → сегодня")
@@ -159,7 +216,7 @@ class GardenTest {
         check("${garden.log.size - before}", "1", "полив добавил запись")
         check(garden.log.last().plant, "pr", "и записал, кого")
         check(shelf.writes > 0, "и сад записался")
-        val reopened = Garden(shelf)
+        val reopened = garden(shelf = shelf)
         check(reopened.log.size == garden.log.size && reopened.plant("pr")!!.moisture == 1.0, "после перезапуска всё на месте")
         val rooms0 = garden.rooms.size
         val bed0 = garden.rooms[0].plants.size
@@ -187,7 +244,7 @@ class GardenTest {
         check("${garden.log.size}", "0", "журнала не было — он пуст, а не падение")
         check(garden.since == 760000000L, "дату сада берём от записи")
         val broken = Garden(MemoryShelf("{битый файл"))
-        check(broken.rooms.size == 3, "битый файл — макетный сад, а не падение")
+        check(broken.unreadable && broken.rooms.isEmpty(), "битый файл не подменяется макетом")
     }
 
     @Test

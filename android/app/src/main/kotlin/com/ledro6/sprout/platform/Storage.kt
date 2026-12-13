@@ -62,9 +62,15 @@ class AndroidPrefs(context: Context) : Prefs {
 class FileShelf(context: Context) : Shelf {
     private val file = AtomicFile(File(context.filesDir, NAME))
 
-    override fun read(): GardenState? = runCatching {
-        json.decodeFromString(GardenState.serializer(), String(file.readFully(), Charsets.UTF_8))
-    }.getOrNull()
+    override fun read(): GardenState? {
+        val content = try {
+            file.readFully()
+        } catch (missing: java.io.FileNotFoundException) {
+            if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) throw missing
+            return null
+        }
+        return json.decodeFromString(GardenState.serializer(), String(content, Charsets.UTF_8))
+    }
 
     override fun write(state: GardenState): Boolean {
         val stream = runCatching { file.startWrite() }.getOrNull() ?: return false
