@@ -39,16 +39,39 @@ jobs:
           xcodebuild build -project ios-native/SproutMac.xcodeproj -scheme 'Sprout Mac' \
             -configuration Debug -destination 'platform=macOS' -derivedDataPath build \
             2>&1 | tee local.log | sed -nE '/error:|BUILD (SUCCEEDED|FAILED)/p'
-          app=build/Build/Products/Debug/Sprout.app
-          codesign --verify --strict "$app"
-          if plutil -extract CKSharingSupported raw "$app/Contents/Info.plist"; then exit 1; fi
-          codesign -d --entitlements - "$app" > signed.plist
-          /usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' signed.plist | grep -q true
-          test -f "$app/Contents/Resources/PrivacyInfo.xcprivacy"
-          test -f "$app/Contents/Resources/Assets.car"
-      - name: Open local windows in Russian and English
+      - name: Verify ad hoc signature and sandbox
+        if: ${{ !cancelled() }}
         run: |
-          xcrun swiftc .github/scripts/mac_window.swift -o "$RUNNER_TEMP/window"
+          app=build/Build/Products/Debug/Sprout.app
+          codesign --verify --strict "$app" || { echo "::error::Invalid local signature"; exit 1; }
+          codesign --display --entitlements - --xml "$app" > signed.plist
+          python3 - <<'PY'
+          import plistlib
+          with open('signed.plist', 'rb') as signed:
+              entitlements = plistlib.load(signed)
+          for key in ('com.apple.security.app-sandbox', 'com.apple.security.files.user-selected.read-write'):
+              if entitlements.get(key) is not True:
+                  print(f'::error::Missing {key} in local signature')
+                  raise SystemExit(1)
+          if 'com.apple.developer.icloud-services' in entitlements:
+              raise SystemExit('::error::Local build must not request iCloud')
+          PY
+      - name: Verify local resources and cloud opt-out
+        if: ${{ !cancelled() }}
+        run: |
+          dir=build/Build/Products/Debug/Sprout.app/Contents
+          if plutil -extract CKSharingSupported raw "$dir/Info.plist"; then
+            echo "::error::Local build should omit CKSharingSupported"
+            exit 1
+          fi
+          for file in PrivacyInfo.xcprivacy Assets.car ru.lproj/Localizable.strings en.lproj/Localizable.strings; do
+            test -f "$dir/Resources/$file" || { echo "::error::Missing $file"; exit 1; }
+          done
+      - name: Open local windows in Russian and English
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcrun swiftc .github/scripts/mac_window.swift -o "$RUNNER_TEMP/window" 2>&1 | tee smoke.log
           for lang in ru en; do
             build/Build/Products/Debug/Sprout.app/Contents/MacOS/Sprout \
               -AppleLanguages "($lang)" > "$lang.log" 2>&1 &
@@ -81,7 +104,7 @@ jobs:
       - name: Compiler diagnostics
         if: failure()
         run: |
-          for f in local.log cloud.log; do
+          for f in local.log cloud.log smoke.log; do
             [ -f "$f" ] || continue
             awk '/error:/ && !seen[$0]++ && n++ < 10 {
               gsub(/%/, "%25")
